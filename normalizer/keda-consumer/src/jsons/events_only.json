@@ -1,0 +1,769 @@
+{
+  "events": [
+    {
+      "type": "Register Customer Order",
+      "attributes": [
+        {
+          "name": "Amount of Goods",
+          "value": 1300
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "co2",
+          "qualifier": "registered CO"
+        }
+      ],
+      "id": "reg_co2",
+      "time": "2023-05-22T18:33:30.000Z"
+    },
+    {
+      "type": "Create Booking Request",
+      "attributes": [
+        {
+          "name": "Amount of Containers",
+          "value": 5
+        },
+        {
+          "name": "Status",
+          "value": "requested"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "co2",
+          "qualifier": "CBR created for CO"
+        },
+        {
+          "objectId": "td1",
+          "qualifier": "created CBR"
+        }
+      ],
+      "id": "req_bkg_td1",
+      "time": "2023-05-23T08:22:17.000Z"
+    },
+    {
+      "type": "Confirm Booking & Vehicles",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "confirmed"
+        },
+        {
+          "name": "vh1 Estimated Departure",
+          "value": "2023-05-30T09:00:00.000Z"
+        },
+        {
+          "name": "vh4 Estimated Departure",
+          "value": "2023-06-09T09:00:00.000Z"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "td1",
+          "qualifier": "BKG confirmed"
+        },
+        {
+          "objectId": "vh1",
+          "qualifier": "High-Prio VH booked"
+        },
+        {
+          "objectId": "vh4",
+          "qualifier": "Regular VH booked"
+        }
+      ],
+      "id": "conf_bkg_td1",
+      "time": "2023-05-23T10:05:16.000Z"
+    },
+    {
+      "type": "Issue Container Release Order",
+      "attributes": [
+        {
+          "name": "Amount of Containers",
+          "value": 5
+        },
+        {
+          "name": "Status",
+          "value": "released"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "td1",
+          "qualifier": "CRO issued for TD"
+        },
+        {
+          "objectId": "cr1",
+          "qualifier": "CR released"
+        },
+        {
+          "objectId": "cr2",
+          "qualifier": "CR released"
+        },
+        {
+          "objectId": "cr3",
+          "qualifier": "CR released"
+        },
+        {
+          "objectId": "cr4",
+          "qualifier": "CR released"
+        },
+        {
+          "objectId": "cr5",
+          "qualifier": "CR released"
+        }
+      ],
+      "id": "issue_cro_td1",
+      "time": "2023-05-23T13:22:08.000Z"
+    },
+    {
+      "type": "Pick Up Empty Container",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "empty"
+        },
+        {
+          "name": "Weight",
+          "value": 0
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR picked"
+        },
+        {
+          "objectId": "tr1",
+          "qualifier": "TR picking CR"
+        }
+      ],
+      "id": "pick_cr2",
+      "time": "2023-05-24T19:02:38.000Z"
+    },
+    {
+      "type": "Collect Goods",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "full"
+        },
+        {
+          "name": "Amount of Handling Units",
+          "value": 6
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR loaded with HU"
+        },
+        {
+          "objectId": "hu1",
+          "qualifier": "HU collected"
+        },
+        {
+          "objectId": "hu2",
+          "qualifier": "HU collected"
+        },
+        {
+          "objectId": "hu3",
+          "qualifier": "HU collected"
+        },
+        {
+          "objectId": "hu4",
+          "qualifier": "HU collected"
+        },
+        {
+          "objectId": "hu5",
+          "qualifier": "HU collected"
+        },
+        {
+          "objectId": "hu6",
+          "qualifier": "HU collected"
+        }
+      ],
+      "id": "collect_cr2",
+      "time": "2023-05-25T08:00:26.000Z"
+    },
+    {
+      "type": "Drive to Terminal",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "full"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR driven to terminal"
+        },
+        {
+          "objectId": "tr1",
+          "qualifier": "TR driving CR"
+        }
+      ],
+      "id": "drive_cr2",
+      "time": "2023-05-25T08:30:00.000Z"
+    },
+    {
+      "type": "Weigh Container & Submit VGM",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "full"
+        },
+        {
+          "name": "Weight",
+          "value": 1210
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "VGM submitted for CR"
+        },
+        {
+          "objectId": "td1",
+          "qualifier": "VGM submitted for TD"
+        }
+      ],
+      "id": "vgm_cr2",
+      "time": "2023-05-25T08:41:35.000Z"
+    },
+    {
+      "type": "Gate In Full at Terminal",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "full"
+        },
+        {
+          "name": "Weight",
+          "value": 1210
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR gated in full"
+        },
+        {
+          "objectId": "tr1",
+          "qualifier": "TR delivering CR to terminal"
+        }
+      ],
+      "id": "gatein_cr2",
+      "time": "2023-05-25T09:05:12.000Z"
+    },
+    {
+      "type": "Clear Export Customs",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "full"
+        },
+        {
+          "name": "Customs Status",
+          "value": "released"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR export customs cleared"
+        },
+        {
+          "objectId": "td1",
+          "qualifier": "TD export customs cleared"
+        }
+      ],
+      "id": "exp_customs_cr2",
+      "time": "2023-05-26T14:20:00.000Z"
+    },
+    {
+      "type": "Submit Shipping Instruction",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "submitted"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "td1",
+          "qualifier": "SHI submitted for TD"
+        },
+        {
+          "objectId": "co2",
+          "qualifier": "SHI submitted for CO"
+        }
+      ],
+      "id": "subm_shi_td1",
+      "time": "2023-05-27T11:15:00.000Z"
+    },
+    {
+      "type": "Draft Transport Document",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "draft"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "td1",
+          "qualifier": "draft TRD created"
+        }
+      ],
+      "id": "drft_trd_td1",
+      "time": "2023-05-28T16:40:00.000Z"
+    },
+    {
+      "type": "Load to Vehicle",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "full"
+        },
+        {
+          "name": "Weight",
+          "value": 1210
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR loaded to VH"
+        },
+        {
+          "objectId": "vh1",
+          "qualifier": "VH loaded with CR"
+        }
+      ],
+      "id": "load_cr2_vh1",
+      "time": "2023-05-30T08:45:00.000Z"
+    },
+    {
+      "type": "Depart Origin Port",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "in transit"
+        },
+        {
+          "name": "Departure Date",
+          "value": "2023-05-30T09:00:00.000Z"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR departed"
+        },
+        {
+          "objectId": "cr3",
+          "qualifier": "CR departed"
+        },
+        {
+          "objectId": "td1",
+          "qualifier": "TD with CR departure"
+        },
+        {
+          "objectId": "vh1",
+          "qualifier": "VH departed"
+        }
+      ],
+      "id": "depart_vh1",
+      "time": "2023-05-30T09:00:00.000Z"
+    },
+    {
+      "type": "Issue Transport Document",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "issued"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "td1",
+          "qualifier": "final TRD issued"
+        },
+        {
+          "objectId": "co2",
+          "qualifier": "final TRD for CO"
+        }
+      ],
+      "id": "issu_trd_td1",
+      "time": "2023-05-30T14:30:00.000Z"
+    },
+    {
+      "type": "Update Estimated Arrival",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "in transit"
+        },
+        {
+          "name": "Estimated Arrival Date",
+          "value": "2023-06-14T08:00:00.000Z"
+        },
+        {
+          "name": "Classifier",
+          "value": "ESTIMATED"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "vh1",
+          "qualifier": "VH ETA updated"
+        },
+        {
+          "objectId": "td1",
+          "qualifier": "TD ETA updated"
+        }
+      ],
+      "id": "est_arri_vh1_1",
+      "time": "2023-06-05T12:00:00.000Z"
+    },
+    {
+      "type": "Arrive at Destination",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "arrived"
+        },
+        {
+          "name": "Arrival Date",
+          "value": "2023-06-14T06:30:00.000Z"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "vh1",
+          "qualifier": "VH arrived"
+        },
+        {
+          "objectId": "td1",
+          "qualifier": "TD on arrived VH"
+        }
+      ],
+      "id": "arrive_vh1",
+      "time": "2023-06-14T06:30:00.000Z"
+    },
+    {
+      "type": "Issue Arrival Notice",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "arrival notice issued"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "td1",
+          "qualifier": "ARN issued for TD"
+        },
+        {
+          "objectId": "co2",
+          "qualifier": "ARN issued for CO"
+        }
+      ],
+      "id": "issu_arn_td1",
+      "time": "2023-06-14T08:15:00.000Z"
+    },
+    {
+      "type": "Unload from Vehicle",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "full"
+        },
+        {
+          "name": "Weight",
+          "value": 1210
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR unloaded from VH"
+        },
+        {
+          "objectId": "vh1",
+          "qualifier": "VH unloaded CR"
+        }
+      ],
+      "id": "unload_cr2_vh1",
+      "time": "2023-06-14T11:15:00.000Z"
+    },
+    {
+      "type": "Clear Import Customs & Issue Delivery Order",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "released"
+        },
+        {
+          "name": "Customs Status",
+          "value": "released"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR import released"
+        },
+        {
+          "objectId": "td1",
+          "qualifier": "DEO issued for TD"
+        }
+      ],
+      "id": "imp_release_cr2",
+      "time": "2023-06-15T09:40:00.000Z"
+    },
+    {
+      "type": "Depart Terminal for Delivery",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "full"
+        },
+        {
+          "name": "Weight",
+          "value": 1210
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR gate-out full"
+        },
+        {
+          "objectId": "tr2",
+          "qualifier": "TR delivering CR"
+        }
+      ],
+      "id": "deliver_gateout_cr2",
+      "time": "2023-06-15T14:20:00.000Z"
+    },
+    {
+      "type": "Unload Goods",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "empty"
+        },
+        {
+          "name": "Weight",
+          "value": 0
+        },
+        {
+          "name": "Amount of Handling Units",
+          "value": 0
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR stripped of HU"
+        },
+        {
+          "objectId": "hu1",
+          "qualifier": "HU delivered"
+        },
+        {
+          "objectId": "hu2",
+          "qualifier": "HU delivered"
+        },
+        {
+          "objectId": "hu3",
+          "qualifier": "HU delivered"
+        },
+        {
+          "objectId": "hu4",
+          "qualifier": "HU delivered"
+        },
+        {
+          "objectId": "hu5",
+          "qualifier": "HU delivered"
+        },
+        {
+          "objectId": "hu6",
+          "qualifier": "HU delivered"
+        }
+      ],
+      "id": "strip_cr2",
+      "time": "2023-06-16T10:05:00.000Z"
+    },
+    {
+      "type": "Return Empty Container",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "empty"
+        },
+        {
+          "name": "Weight",
+          "value": 0
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "cr2",
+          "qualifier": "CR returned empty"
+        },
+        {
+          "objectId": "tr2",
+          "qualifier": "TR returning CR"
+        }
+      ],
+      "id": "return_empty_cr2",
+      "time": "2023-06-16T15:50:00.000Z"
+    },
+    {
+      "type": "Surrender Transport Document",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "surrendered"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "td1",
+          "qualifier": "TRD surrendered"
+        },
+        {
+          "objectId": "co2",
+          "qualifier": "TRD surrendered for CO"
+        }
+      ],
+      "id": "surr_trd_td1",
+      "time": "2023-06-16T16:15:00.000Z"
+    },
+    {
+      "type": "Close Customer Order",
+      "attributes": [
+        {
+          "name": "Status",
+          "value": "completed"
+        },
+        {
+          "name": "Amount of Goods",
+          "value": 1300
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "co2",
+          "qualifier": "closed CO"
+        },
+        {
+          "objectId": "td1",
+          "qualifier": "completed TD"
+        }
+      ],
+      "id": "close_co2_td1",
+      "time": "2023-06-16T17:00:00.000Z"
+    }
+  ]
+}
