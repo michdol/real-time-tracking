@@ -6,7 +6,7 @@ from consumer import consume
 
 def main():
     consumer = Consumer(settings.kafka.consumer_config)
-    consumer.subscribe([settings.kafka.normalized_events_topic])
+    consumer.subscribe([settings.kafka.raw_events_topic])
     while True:
         message = consumer.poll(1.0)
         # TODO: handle this

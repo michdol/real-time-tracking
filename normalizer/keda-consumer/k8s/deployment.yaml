@@ -47,3 +47,12 @@ spec:
                 secretKeyRef:
                   name: kafka-consumer
                   key: password
+            - name: AWS_ACCESS_KEY_ID
+              value: test
+            - name: AWS_SECRET_ACCESS_KEY
+              value: test
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+            - name: AWS_ENDPOINT_URL
+              value: http://localstack-aws:4566
+

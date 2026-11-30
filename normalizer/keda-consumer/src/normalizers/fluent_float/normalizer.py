@@ -16,16 +16,27 @@ from event_schemas.event_pb2 import (
 
 from normalizers.dynamodb.client import DynamoDBClient
 
+import logging
+import sys
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    stream=sys.stdout,
+)
+logger = logging.getLogger(__name__)
+
 
 class FluentFloatNormalizer:
     def __init__(self, dynamodb: DynamoDBClient):
         self.dynamodb = dynamodb
 
     def normalize(self, raw_event: dict) -> list[EventEnvelope]:
-        print("enter normalize")
+        logger.info("enter normalize")
+
         events_to_send = []
         if raw_event["type"] == "Register Customer Order":
-            print("Register Customer Order")
+            logger.info("Register Customer Order")
             events_to_send += self._register_customer_order(raw_event)
         elif raw_event["type"] == "Create Booking Request":
             events_to_send += self._create_booking_request(raw_event)
@@ -36,7 +47,7 @@ class FluentFloatNormalizer:
     def _default_envelope(self, event: dict, **kwargs):
         return EventEnvelope(
             event_id=f"EVT{event['id']}",
-            event_date_time=event["time"],
+            event_date_time=datetime.strptime(event["time"], "%Y-%m-%dT%H:%M:%S.%fZ"),
             event_created_date_time=datetime.now(),
             **kwargs,
         )
@@ -61,10 +72,10 @@ class FluentFloatNormalizer:
         """
         #1 First event in the flow
         """
-        print(" _register_customer_order")
+        logger.info(" _register_customer_order")
         envelope = self._default_envelope(event)
         order_id = self._extract_id_from_relationships(event, "co")
-        print("ASD upsert")
+        logger.info("ASD upsert")
         self.dynamodb.upsert_customer_order(order_id)
         # TODO: find classifier ACT/EST etc.
         shipment_event = ShipmentEvent(

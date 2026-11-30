@@ -26,3 +26,22 @@ To find network name run:
 `https://developer.hashicorp.com/terraform/tutorials/aws-get-started/install-cli`
 
 
+
+# 30.11.2026
+
+Exposed 4566 on 0.0.0.0 instead of only 127.0.0.1 - internal loopback
+
+```
+[[containers]]
+port = "4566"    # Host port the emulator will be accessible on
+env = ["expose"]
+
+[env.expose]
+GATEWAY_LISTEN = "0.0.0.0:4566,0.0.0.0:443"
+```
+
+Also attached localstack-aws to k3d-rtt network
+
+`docker network connect k3d-rtt localstack-aws`
+
+`docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} ({{$v.IPAddress}}){{"\n"}}{{end}}' localstack-aws`

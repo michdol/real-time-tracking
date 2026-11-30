@@ -23,9 +23,9 @@ NORMALIZER_CLASSES: dict[str, Callable] = {
 def consume(raw_event: dict[str, Any], provider: str):
     builder_function = get_normalizer(provider)
     # FIXME: settings from env vars
-    boto3_client = boto3.resource("dynamodb", region_name="eu-central-1")
+    boto3_client = boto3.resource("dynamodb", region_name="us-east-1")
     dynamodb = DynamoDBClient(
-        table_name="fluent-flow-entities", boto3_client=boto3_client
+        table_name="dev-fluent-flow-entities", boto3_client=boto3_client
     )
     normalizer = builder_function(dynamodb)
     dcsa_events: list[EventEnvelope] = normalizer.normalize(raw_event)
@@ -37,3 +37,19 @@ def get_normalizer(provider: str) -> Callable:
         return NORMALIZER_CLASSES[provider]
     except KeyError:
         raise Exception("Consumer: I'm angry")
+
+
+"""
+curl -X POST http://localhost:8000/event   -H "Authorization: Bearer rtt_a948c11c_AFEKCZj0RmjvllWO4GuZbvlhyMwxrArrA03wjAOTH8M"   -H "Content-Type: application/json"   -d '{
+    "type": "Register Customer Order",
+    "attributes": [
+      {"name": "Amount of Goods", "value": 1300},
+      {"name": "Classifier", "value": "ACTUAL"}
+    ],
+    "relationships": [
+      {"objectId": "co2", "qualifier": "registered CO"}
+    ],
+    "id": "reg_co2",
+    "time": "2023-05-22T18:33:30.000Z"
+  }'
+"""

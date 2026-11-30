@@ -22,7 +22,8 @@ def verify_api_key(
     - None otherwise
     """
     if settings.app.skip_auth:
-        return "a948c11c"
+        # TODO: this
+        return "FluentFloat"
     try:
         prefix, key_id, provided_secret = credentials.credentials.split("_")
     except ValueError:
