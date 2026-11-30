@@ -22,11 +22,16 @@ spec:
                 secretKeyRef:
                   name: kafka-consumer
                   key: bootstrap
-            - name: KAFKA_TOPIC
+            - name: KAFKA_RAW_EVENTS_TOPIC
               valueFrom:
                 secretKeyRef:
                   name: kafka-consumer
-                  key: topic
+                  key: raw_events_topic
+            - name: KAFKA_NORMALIZED_EVENTS_TOPIC
+              valueFrom:
+                secretKeyRef:
+                  name: kafka-consumer
+                  key: normalized_events_topic
             - name: KAFKA_GROUP
               valueFrom:
                 secretKeyRef:

@@ -8,6 +8,7 @@ from edge.exceptions import UnauthorizedException
 from edge.auth.api_key import hash_secret
 from edge.database.db import Database
 from edge.dependencies.database import get_db
+from edge.settings import settings
 
 
 def verify_api_key(
@@ -20,6 +21,8 @@ def verify_api_key(
     - provider id on successful key validation
     - None otherwise
     """
+    if settings.app.skip_auth:
+        return "a948c11c"
     try:
         prefix, key_id, provided_secret = credentials.credentials.split("_")
     except ValueError:

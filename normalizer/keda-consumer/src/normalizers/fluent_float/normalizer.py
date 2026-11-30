@@ -1,6 +1,5 @@
 from datetime import datetime
 
-from dcsa_codes import ReferenceType
 from event_schemas.event_pb2 import (
     ShipmentEvent,
     TransportEvent,
@@ -11,14 +10,22 @@ from event_schemas.event_pb2 import (
     ShipmentEventType,
     TransportEventType,
     Reference,
+    ReferenceType,
     ModeOfTransport,
 )
 
+from normalizers.dynamodb.client import DynamoDBClient
+
 
 class FluentFloatNormalizer:
+    def __init__(self, dynamodb: DynamoDBClient):
+        self.dynamodb = dynamodb
+
     def normalize(self, raw_event: dict) -> list[EventEnvelope]:
+        print("enter normalize")
         events_to_send = []
         if raw_event["type"] == "Register Customer Order":
+            print("Register Customer Order")
             events_to_send += self._register_customer_order(raw_event)
         elif raw_event["type"] == "Create Booking Request":
             events_to_send += self._create_booking_request(raw_event)
@@ -28,7 +35,7 @@ class FluentFloatNormalizer:
 
     def _default_envelope(self, event: dict, **kwargs):
         return EventEnvelope(
-            event_id=event["id"],
+            event_id=f"EVT{event['id']}",
             event_date_time=event["time"],
             event_created_date_time=datetime.now(),
             **kwargs,
@@ -54,15 +61,22 @@ class FluentFloatNormalizer:
         """
         #1 First event in the flow
         """
+        print(" _register_customer_order")
         envelope = self._default_envelope(event)
         order_id = self._extract_id_from_relationships(event, "co")
+        print("ASD upsert")
+        self.dynamodb.upsert_customer_order(order_id)
+        # TODO: find classifier ACT/EST etc.
         shipment_event = ShipmentEvent(
             event_classifier=EventClassifier.EVENT_CLASSIFIER_ACT,
             shipment_event_type=ShipmentEventType.SHIPMENT_EVENT_TYPE_RECE,
             document_type=DocumentType.DOCUMENT_TYPE_CBR,
             document_id=order_id,
             references=[
-                Reference(reference_type=ReferenceType.PO, reference_value=order_id)
+                Reference(
+                    reference_type=ReferenceType.REFERENCE_TYPE_PO,
+                    reference_value=order_id,
+                )
             ],
         )
         envelope = self._default_envelope(event, shipment_event=shipment_event)
@@ -84,7 +98,10 @@ class FluentFloatNormalizer:
             document_type=DocumentType.DOCUMENT_TYPE_CBR,
             document_id=reference_id,
             references=[
-                Reference(reference_type=ReferenceType.PO, reference_value=order_id)
+                Reference(
+                    reference_type=ReferenceType.REFERENCE_TYPE_PO,
+                    reference_value=order_id,
+                )
             ],
         )
         envelope = self._default_envelope(event, shipment_event=shipment_event)
@@ -94,10 +111,10 @@ class FluentFloatNormalizer:
         reference_id = self._extract_id_from_relationships(event, "td")
         order_id = self._mock_fetch_ref_id("booking request", reference_id)
         po_reference = Reference(
-            reference_type=ReferenceType.PO, reference_value=order_id
+            reference_type=ReferenceType.REFERENCE_TYPE_PO, reference_value=order_id
         )
         ff_reference = Reference(
-            reference_type=ReferenceType.FF, reference_value=reference_id
+            reference_type=ReferenceType.REFERENCE_TYPE_FF, reference_value=reference_id
         )
         transport_references = [po_reference, ff_reference]
         shipment_event = ShipmentEvent(
@@ -135,43 +152,3 @@ class FluentFloatNormalizer:
             event, transport_event=transport_event_2
         )
         return [shipment_envelope, transport_envelope_1, transport_envelope_2]
-
-
-print(
-    {
-        "type": "Confirm Booking & Vehicles",
-        "attributes": [
-            {"name": "Status", "value": "confirmed"},
-            {"name": "vh1 Estimated Departure", "value": "2023-05-30T09:00:00.000Z"},
-            {"name": "vh4 Estimated Departure", "value": "2023-06-09T09:00:00.000Z"},
-            {"name": "Classifier", "value": "ACTUAL"},
-        ],
-        "relationships": [
-            {"objectId": "td1", "qualifier": "BKG confirmed"},
-            {"objectId": "vh1", "qualifier": "High-Prio VH booked"},
-            {"objectId": "vh4", "qualifier": "Regular VH booked"},
-        ],
-        "id": "conf_bkg_td1",
-        "time": "2023-05-23T10:05:16.000Z",
-    }
-)
-
-print(
-    {
-        "eventID": "conf_bkg_td1_vh1_depa_est",
-        "eventType": "TRANSPORT",
-        "eventDateTime": "2023-05-30T09:00:00.000Z",
-        "eventCreatedDateTime": "2026-11-28T11:57:00.000Z",
-        "eventClassifierCode": "EST",
-        "transportEventTypeCode": "DEPA",
-        "transportCall": {
-            "transportCallID": "vh1",
-            "modeOfTransport": "VESSEL",
-            "location": {"UNLocationCode": "PLGDN", "facilityTypeCode": "POTE"},
-        },
-        "references": [
-            {"referenceType": "FF", "referenceValue": "td1"},
-            {"referenceType": "PO", "referenceValue": "co2"},
-        ],
-    }
-)

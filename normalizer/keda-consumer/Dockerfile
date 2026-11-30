@@ -1,6 +1,6 @@
 FROM python:3.13-slim
 
-WORKDIR /app
+WORKDIR /src
 
 COPY event_schemas /tmp/event_schemas
 COPY normalizer/keda-consumer/requirements.txt requirements.txt
@@ -12,8 +12,6 @@ RUN pip install --no-cache-dir /tmp/event_schemas \
     && pip install --no-cache-dir -r requirements.txt \
     && rm -rf /tmp/event_schemas
 
-COPY normalizer/keda-consumer/src/ src/
-
-WORKDIR /app/src
+COPY normalizer/keda-consumer/src/ /src
 
 CMD ["python", "-u", "main.py"]

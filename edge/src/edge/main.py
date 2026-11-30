@@ -35,8 +35,9 @@ async def events(
     """
     await request.app.producer.produce(
         settings.kafka.raw_events_topic,
+        key=provider_id,
         value=await request.body(),
-        headers=[("provider", provider_id.encode("utf-8"))],
+        # headers=[("provider", provider_id.encode("utf-8"))],
     )
     await request.app.producer.flush()
     return {"status": "queued"}

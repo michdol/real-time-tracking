@@ -18,4 +18,6 @@ RUN arch="$(uname -m)"; \
 COPY start.sh /start.sh
 RUN chmod +x /start.sh
 
+RUN ln -s kubectl /usr/local/bin/k
+
 ENTRYPOINT ["bash", "/start.sh"]

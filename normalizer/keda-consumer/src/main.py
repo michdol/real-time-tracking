@@ -1,5 +1,7 @@
+import json
 from confluent_kafka import Consumer
-from src.settings import settings
+from settings import settings
+from consumer import consume
 
 
 def main():
@@ -10,6 +12,7 @@ def main():
         # TODO: handle this
         if message is None or message.error():
             continue
+        consume(json.loads(message.value()), message.key().decode("utf-8"))
 
 
 if __name__ == "__main__":
