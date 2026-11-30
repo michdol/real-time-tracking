@@ -1,24 +1,28 @@
-from typing import Any
+from typing import Any, Protocol
 
-# from event_schemas import ShipmentEvent
 from event_schemas.event_pb2 import EventEnvelope
 
-from src.normalizers.fluent_float.normalizer import normalize
+from src.normalizers.fluent_float.normalizer import FluentFloatNormalizer
 
-PROVIDER_FUNCTIONS = {
-    "FluentFloat": normalize,
+
+class Normalizer(Protocol):
+    def normalize(self, raw_event: dict) -> list[EventEnvelope]: ...
+
+
+NORMALIZER_CLASSES: dict[str, type[Normalizer]] = {
+    "FluentFloat": FluentFloatNormalizer,
 }
 
 
 def consume(raw_event: dict[str, Any]):
     provider = raw_event["provider"]
-    normalization_func = get_normalization_func(provider)
-    dcsa_event: EventEnvelope = normalization_func(raw_event)
-    print(dcsa_event)
+    normalizer_class = get_normalizer(provider)
+    dcsa_events: list[EventEnvelope] = normalizer_class().normalize(raw_event)
+    print(dcsa_events)
 
 
-def get_normalization_func(provider: str):
+def get_normalizer(provider: str) -> type[Normalizer]:
     try:
-        return PROVIDER_FUNCTIONS[provider]
+        return NORMALIZER_CLASSES[provider]
     except KeyError:
         raise Exception("Consumer: I'm angry")

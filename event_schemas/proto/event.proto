@@ -156,6 +156,24 @@ enum ReferenceType {
   REFERENCE_TYPE_EQ = 10;
 }
 
+enum FacilityCodeListProvider {
+  FACILITY_CODE_LIST_PROVIDER_UNSPECIFIED = 0;
+  FACILITY_CODE_LIST_PROVIDER_SMDG = 1;
+  FACILITY_CODE_LIST_PROVIDER_BIC = 2;
+}
+
+enum FacilityTypeCode {
+  FACILITY_TYPE_CODE_UNSPECIFIED = 0;
+  FACILITY_TYPE_CODE_BOCR = 1;
+  FACILITY_TYPE_CODE_CLOC = 2;
+  FACILITY_TYPE_CODE_COFS = 3;
+  FACILITY_TYPE_CODE_COYA = 4;
+  FACILITY_TYPE_CODE_DEPO = 5;
+  FACILITY_TYPE_CODE_INTE = 6;
+  FACILITY_TYPE_CODE_POTE = 7;
+  FACILITY_TYPE_CODE_RAMP = 8;
+}
+
 message EventEnvelope {
   string event_id = 1;
   google.protobuf.Timestamp event_date_time = 2;
@@ -208,16 +226,31 @@ message EquipmentEvent {
 message TransportEvent {
   EventClassifier event_classifier = 1;
   TransportEventType transport_event_type = 2;
-  string equipment_reference = 3;
-  TransportCall transport_call = 4;
-  repeated DocumentReference document_references = 5;
+  optional string detail_reason_code = 3;
+  optional string change_remark = 4;
+  TransportCall transport_call = 5;
+  repeated DocumentReference document_references = 6;
+  repeated Reference references = 7;
+}
+
+message Vessel {
+  optional string vessel_imo_number = 1;                            // 7-digit IMO number
+  optional string vessel_name = 2;
+  optional string vessel_flag = 3;                                  // 2-char ISO country code
+  optional string vessel_call_sign_number = 4;
+  optional string vessel_operator_carrier_code = 5;                 // SCAC / SMDG carrier code
 }
 
 message TransportCall {
-  ModeOfTransport mode_of_transport = 1;
-  FacilityType facility_type = 2;
-  string un_location_code = 3;
-  optional string vessel_name = 4;
-  optional string export_voyage_number = 5;
-  optional string import_voyage_number = 6;
+  string transport_call_id = 1;
+  optional string carrier_service_code = 2;
+  optional string export_voyage_number = 3;
+  optional string import_voyage_number = 4;
+  optional int32 transport_call_sequence_number = 5;
+  optional string un_location_code = 6;
+  optional string facility_code = 7;
+  optional FacilityCodeListProvider facility_code_list_provider = 8;
+  ModeOfTransport mode_of_transport = 9;
+  optional Vessel vessel = 10;
 }
+

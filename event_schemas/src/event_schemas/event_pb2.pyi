@@ -160,6 +160,24 @@ class ReferenceType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     REFERENCE_TYPE_BPR: _ClassVar[ReferenceType]
     REFERENCE_TYPE_BID: _ClassVar[ReferenceType]
     REFERENCE_TYPE_EQ: _ClassVar[ReferenceType]
+
+class FacilityCodeListProvider(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    FACILITY_CODE_LIST_PROVIDER_UNSPECIFIED: _ClassVar[FacilityCodeListProvider]
+    FACILITY_CODE_LIST_PROVIDER_SMDG: _ClassVar[FacilityCodeListProvider]
+    FACILITY_CODE_LIST_PROVIDER_BIC: _ClassVar[FacilityCodeListProvider]
+
+class FacilityTypeCode(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    FACILITY_TYPE_CODE_UNSPECIFIED: _ClassVar[FacilityTypeCode]
+    FACILITY_TYPE_CODE_BOCR: _ClassVar[FacilityTypeCode]
+    FACILITY_TYPE_CODE_CLOC: _ClassVar[FacilityTypeCode]
+    FACILITY_TYPE_CODE_COFS: _ClassVar[FacilityTypeCode]
+    FACILITY_TYPE_CODE_COYA: _ClassVar[FacilityTypeCode]
+    FACILITY_TYPE_CODE_DEPO: _ClassVar[FacilityTypeCode]
+    FACILITY_TYPE_CODE_INTE: _ClassVar[FacilityTypeCode]
+    FACILITY_TYPE_CODE_POTE: _ClassVar[FacilityTypeCode]
+    FACILITY_TYPE_CODE_RAMP: _ClassVar[FacilityTypeCode]
 EVENT_CLASSIFIER_UNSPECIFIED: EventClassifier
 EVENT_CLASSIFIER_ACT: EventClassifier
 EVENT_CLASSIFIER_PLN: EventClassifier
@@ -275,6 +293,18 @@ REFERENCE_TYPE_CSI: ReferenceType
 REFERENCE_TYPE_BPR: ReferenceType
 REFERENCE_TYPE_BID: ReferenceType
 REFERENCE_TYPE_EQ: ReferenceType
+FACILITY_CODE_LIST_PROVIDER_UNSPECIFIED: FacilityCodeListProvider
+FACILITY_CODE_LIST_PROVIDER_SMDG: FacilityCodeListProvider
+FACILITY_CODE_LIST_PROVIDER_BIC: FacilityCodeListProvider
+FACILITY_TYPE_CODE_UNSPECIFIED: FacilityTypeCode
+FACILITY_TYPE_CODE_BOCR: FacilityTypeCode
+FACILITY_TYPE_CODE_CLOC: FacilityTypeCode
+FACILITY_TYPE_CODE_COFS: FacilityTypeCode
+FACILITY_TYPE_CODE_COYA: FacilityTypeCode
+FACILITY_TYPE_CODE_DEPO: FacilityTypeCode
+FACILITY_TYPE_CODE_INTE: FacilityTypeCode
+FACILITY_TYPE_CODE_POTE: FacilityTypeCode
+FACILITY_TYPE_CODE_RAMP: FacilityTypeCode
 
 class EventEnvelope(_message.Message):
     __slots__ = ("event_id", "event_date_time", "event_created_date_time", "retracted_event_id", "shipment_event", "equipment_event", "transport_event")
@@ -357,31 +387,57 @@ class EquipmentEvent(_message.Message):
     def __init__(self, event_classifier: _Optional[_Union[EventClassifier, str]] = ..., equipment_event_type: _Optional[_Union[EquipmentEventType, str]] = ..., empty_indicator: _Optional[_Union[EmptyIndicator, str]] = ..., equipment_reference: _Optional[str] = ..., transport_call: _Optional[_Union[TransportCall, _Mapping]] = ..., document_references: _Optional[_Iterable[_Union[DocumentReference, _Mapping]]] = ...) -> None: ...
 
 class TransportEvent(_message.Message):
-    __slots__ = ("event_classifier", "transport_event_type", "equipment_reference", "transport_call", "document_references")
+    __slots__ = ("event_classifier", "transport_event_type", "detail_reason_code", "change_remark", "transport_call", "document_references", "references")
     EVENT_CLASSIFIER_FIELD_NUMBER: _ClassVar[int]
     TRANSPORT_EVENT_TYPE_FIELD_NUMBER: _ClassVar[int]
-    EQUIPMENT_REFERENCE_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_REASON_CODE_FIELD_NUMBER: _ClassVar[int]
+    CHANGE_REMARK_FIELD_NUMBER: _ClassVar[int]
     TRANSPORT_CALL_FIELD_NUMBER: _ClassVar[int]
     DOCUMENT_REFERENCES_FIELD_NUMBER: _ClassVar[int]
+    REFERENCES_FIELD_NUMBER: _ClassVar[int]
     event_classifier: EventClassifier
     transport_event_type: TransportEventType
-    equipment_reference: str
+    detail_reason_code: str
+    change_remark: str
     transport_call: TransportCall
     document_references: _containers.RepeatedCompositeFieldContainer[DocumentReference]
-    def __init__(self, event_classifier: _Optional[_Union[EventClassifier, str]] = ..., transport_event_type: _Optional[_Union[TransportEventType, str]] = ..., equipment_reference: _Optional[str] = ..., transport_call: _Optional[_Union[TransportCall, _Mapping]] = ..., document_references: _Optional[_Iterable[_Union[DocumentReference, _Mapping]]] = ...) -> None: ...
+    references: _containers.RepeatedCompositeFieldContainer[Reference]
+    def __init__(self, event_classifier: _Optional[_Union[EventClassifier, str]] = ..., transport_event_type: _Optional[_Union[TransportEventType, str]] = ..., detail_reason_code: _Optional[str] = ..., change_remark: _Optional[str] = ..., transport_call: _Optional[_Union[TransportCall, _Mapping]] = ..., document_references: _Optional[_Iterable[_Union[DocumentReference, _Mapping]]] = ..., references: _Optional[_Iterable[_Union[Reference, _Mapping]]] = ...) -> None: ...
+
+class Vessel(_message.Message):
+    __slots__ = ("vessel_imo_number", "vessel_name", "vessel_flag", "vessel_call_sign_number", "vessel_operator_carrier_code")
+    VESSEL_IMO_NUMBER_FIELD_NUMBER: _ClassVar[int]
+    VESSEL_NAME_FIELD_NUMBER: _ClassVar[int]
+    VESSEL_FLAG_FIELD_NUMBER: _ClassVar[int]
+    VESSEL_CALL_SIGN_NUMBER_FIELD_NUMBER: _ClassVar[int]
+    VESSEL_OPERATOR_CARRIER_CODE_FIELD_NUMBER: _ClassVar[int]
+    vessel_imo_number: str
+    vessel_name: str
+    vessel_flag: str
+    vessel_call_sign_number: str
+    vessel_operator_carrier_code: str
+    def __init__(self, vessel_imo_number: _Optional[str] = ..., vessel_name: _Optional[str] = ..., vessel_flag: _Optional[str] = ..., vessel_call_sign_number: _Optional[str] = ..., vessel_operator_carrier_code: _Optional[str] = ...) -> None: ...
 
 class TransportCall(_message.Message):
-    __slots__ = ("mode_of_transport", "facility_type", "un_location_code", "vessel_name", "export_voyage_number", "import_voyage_number")
-    MODE_OF_TRANSPORT_FIELD_NUMBER: _ClassVar[int]
-    FACILITY_TYPE_FIELD_NUMBER: _ClassVar[int]
-    UN_LOCATION_CODE_FIELD_NUMBER: _ClassVar[int]
-    VESSEL_NAME_FIELD_NUMBER: _ClassVar[int]
+    __slots__ = ("transport_call_id", "carrier_service_code", "export_voyage_number", "import_voyage_number", "transport_call_sequence_number", "un_location_code", "facility_code", "facility_code_list_provider", "mode_of_transport", "vessel")
+    TRANSPORT_CALL_ID_FIELD_NUMBER: _ClassVar[int]
+    CARRIER_SERVICE_CODE_FIELD_NUMBER: _ClassVar[int]
     EXPORT_VOYAGE_NUMBER_FIELD_NUMBER: _ClassVar[int]
     IMPORT_VOYAGE_NUMBER_FIELD_NUMBER: _ClassVar[int]
-    mode_of_transport: ModeOfTransport
-    facility_type: FacilityType
-    un_location_code: str
-    vessel_name: str
+    TRANSPORT_CALL_SEQUENCE_NUMBER_FIELD_NUMBER: _ClassVar[int]
+    UN_LOCATION_CODE_FIELD_NUMBER: _ClassVar[int]
+    FACILITY_CODE_FIELD_NUMBER: _ClassVar[int]
+    FACILITY_CODE_LIST_PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    MODE_OF_TRANSPORT_FIELD_NUMBER: _ClassVar[int]
+    VESSEL_FIELD_NUMBER: _ClassVar[int]
+    transport_call_id: str
+    carrier_service_code: str
     export_voyage_number: str
     import_voyage_number: str
-    def __init__(self, mode_of_transport: _Optional[_Union[ModeOfTransport, str]] = ..., facility_type: _Optional[_Union[FacilityType, str]] = ..., un_location_code: _Optional[str] = ..., vessel_name: _Optional[str] = ..., export_voyage_number: _Optional[str] = ..., import_voyage_number: _Optional[str] = ...) -> None: ...
+    transport_call_sequence_number: int
+    un_location_code: str
+    facility_code: str
+    facility_code_list_provider: FacilityCodeListProvider
+    mode_of_transport: ModeOfTransport
+    vessel: Vessel
+    def __init__(self, transport_call_id: _Optional[str] = ..., carrier_service_code: _Optional[str] = ..., export_voyage_number: _Optional[str] = ..., import_voyage_number: _Optional[str] = ..., transport_call_sequence_number: _Optional[int] = ..., un_location_code: _Optional[str] = ..., facility_code: _Optional[str] = ..., facility_code_list_provider: _Optional[_Union[FacilityCodeListProvider, str]] = ..., mode_of_transport: _Optional[_Union[ModeOfTransport, str]] = ..., vessel: _Optional[_Union[Vessel, _Mapping]] = ...) -> None: ...
