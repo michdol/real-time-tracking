@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 
 from event_schemas.event_pb2 import (
@@ -16,14 +17,7 @@ from event_schemas.event_pb2 import (
 
 from normalizers.dynamodb.client import DynamoDBClient
 
-import logging
-import sys
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    stream=sys.stdout,
-)
 logger = logging.getLogger(__name__)
 
 

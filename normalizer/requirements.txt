@@ -1,3 +1,4 @@
 boto3>=1.44.15
 confluent-kafka==2.16.2
 pydantic-settings>=2.16.3
+watchfiles

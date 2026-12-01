@@ -1,7 +1,17 @@
+import logging
 import json
+import sys
+
 from confluent_kafka import Consumer
 from settings import settings
 from consumer import consume
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    stream=sys.stdout,
+)
+logger = logging.getLogger(__name__)
 
 
 def main():
@@ -16,4 +26,5 @@ def main():
 
 
 if __name__ == "__main__":
+    logger.info("Starting normalizer process")
     main()
