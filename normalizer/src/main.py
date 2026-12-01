@@ -27,4 +27,8 @@ def main():
 
 if __name__ == "__main__":
     logger.info("Starting normalizer process")
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
+    logger.info("Exitting normalizer process")

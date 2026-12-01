@@ -25,7 +25,15 @@ To find network name run:
 
 `https://developer.hashicorp.com/terraform/tutorials/aws-get-started/install-cli`
 
+## Localstack
 
+In `~/.config/lstk/config.toml` write into mounted volume - keeps resources like DynamoDB table saved
+between restarts.
+
+```
+[env.expose]
+PERSISTENCE = "1"
+```
 
 # 30.11.2026
 
