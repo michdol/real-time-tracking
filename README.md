@@ -53,3 +53,9 @@ Also attached localstack-aws to k3d-rtt network
 `docker network connect k3d-rtt localstack-aws`
 
 `docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} ({{$v.IPAddress}}){{"\n"}}{{end}}' localstack-aws`
+
+# k3s on WSL2
+
+https://docs.k3s.io/quick-start
+
+`curl -sfL https://get.k3s.io | sh -`

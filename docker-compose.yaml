@@ -23,7 +23,7 @@ services:
       - redpanda-quickstart-multi-broker_redpanda_network
     volumes:
       - ./normalizer/src/:/src
-    command: ["watchfiles", "--filter", "python", "python -u main.py", "/src"]
+    command: ["watchfiles", "--filter", "python", "python -u /normalizer/src/normalizer/main.py"]
 
 networks:
   redpanda-quickstart-multi-broker_redpanda_network:

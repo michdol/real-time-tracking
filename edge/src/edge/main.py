@@ -21,9 +21,9 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
-@app.get("/")
-async def ping():
-    return "ping"
+@app.get("/health")
+async def health():
+    return "OK"
 
 
 @app.post("/event")

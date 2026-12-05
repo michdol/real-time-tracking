@@ -1,0 +1,16 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: normalizer-worker-scaler
+spec:
+  scaleTargetRef:
+    name: normalizer-worker
+  minReplicaCount: 0
+  maxReplicaCount: 4
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: infra-external.default.svc.cluster.local:19092
+        consumerGroup: normalizer-worker-group
+        topic: raw-events
+        lagThreshold: "10"
