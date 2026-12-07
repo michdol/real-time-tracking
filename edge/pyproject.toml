@@ -1,11 +1,9 @@
 [project]
 name = "edge"
 version = "0.1.0"
-description = "Add your description here"
-authors = [
-    { name = "creator", email = "example@dot.com" }
-]
+
 requires-python = ">=3.13"
+
 dependencies = [
     "boto3>=1.44.15",
     "confluent-kafka>=2.16.2",

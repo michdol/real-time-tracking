@@ -1,7 +1,9 @@
 [project]
 name = "normalizer"
 version = "0.1.0"
+
 requires-python = ">=3.13"
+
 dependencies = [
     "boto3>=1.44.15",
     "confluent-kafka==2.16.2",
@@ -10,14 +12,15 @@ dependencies = [
     "event-schemas",
 ]
 
+[tool.uv.sources]
+dcsa-codes = { path = "../dcsa_codes", editable = true }
+event-schemas = { path = "../event_schemas", editable = true }
+
+
 [dependency-groups]
 dev = [
     "watchfiles>=1.0",
 ]
-
-[tool.uv.sources]
-dcsa-codes = { path = "../dcsa_codes", editable = true }
-event-schemas = { path = "../event_schemas", editable = true }
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

@@ -26,7 +26,7 @@ docker_build_with_restart(
     'rtt-normalizer',
     context='.',
     dockerfile='normalizer/Dockerfile',
-    entrypoint=['python', '/normalizer/src/normalizer/main.py'],
+    entrypoint=['/normalizer/.venv/bin/python', '-u', 'src/normalizer/main.py'],
     only=['./normalizer', './event_schemas/', './dcsa_codes/'],
     live_update=[
         fall_back_on(['normalizer/pyproject.toml', 'normalizer/uv.lock', 'protos']),
