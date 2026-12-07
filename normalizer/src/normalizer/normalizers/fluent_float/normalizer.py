@@ -66,10 +66,8 @@ class FluentFloatNormalizer:
         """
         #1 First event in the flow
         """
-        logger.info(" _register_customer_order")
         envelope = self._default_envelope(event)
         order_id = self._extract_id_from_relationships(event, "co")
-        logger.info("ASD upsert")
         self.dynamodb.upsert_customer_order(order_id)
         # TODO: find classifier ACT/EST etc.
         shipment_event = ShipmentEvent(
