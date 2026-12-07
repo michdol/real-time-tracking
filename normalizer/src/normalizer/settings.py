@@ -26,8 +26,17 @@ class KafkaSettings(BaseSettings):
         return config
 
 
+class FluentFloatSettings(BaseSettings):
+    dynamodb_table: str
+
+    model_config = SettingsConfigDict(env_prefix="fluent_float_")
+
+
 class Settings(BaseSettings):
     kafka: KafkaSettings = Field(default_factory=lambda: KafkaSettings())  # type: ignore[call-arg]
+    fluent_float: FluentFloatSettings = Field(
+        default_factory=lambda: FluentFloatSettings()  # type: ignore[call-arg]
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",

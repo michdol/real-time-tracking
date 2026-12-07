@@ -5,6 +5,7 @@ from event_schemas.event_pb2 import EventEnvelope
 
 from normalizers.fluent_float.normalizer import FluentFloatNormalizer
 from normalizers.dynamodb.client import DynamoDBClient
+from settings import settings
 
 
 class Normalizer(Protocol):
@@ -25,7 +26,7 @@ def consume(raw_event: dict[str, Any], provider: str):
     # FIXME: settings from env vars
     boto3_client = boto3.resource("dynamodb", region_name="us-east-1")
     dynamodb = DynamoDBClient(
-        table_name="dev-fluent-flow-entities", boto3_client=boto3_client
+        table_name=settings.fluent_float.dynamodb_table, boto3_client=boto3_client
     )
     normalizer = builder_function(dynamodb)
     dcsa_events: list[EventEnvelope] = normalizer.normalize(raw_event)

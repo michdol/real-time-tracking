@@ -20,12 +20,11 @@ def main():
     consumer.subscribe([settings.kafka.raw_events_topic])
     while True:
         message = consumer.poll(1.0)
+        HEALTH_FILE.touch(exist_ok=True)
         # TODO: handle this
         if message is None or message.error():
             continue
         consume(json.loads(message.value()), message.key().decode("utf-8"))
-
-        HEALTH_FILE.touch(exist_ok=True)
 
 
 if __name__ == "__main__":
