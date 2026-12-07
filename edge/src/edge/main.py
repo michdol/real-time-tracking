@@ -1,6 +1,7 @@
+import asyncio
 from typing import Annotated
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, Depends
+from fastapi import FastAPI, Request, Depends, HTTPException
 from confluent_kafka.aio import AIOProducer
 
 from edge.settings import settings
@@ -21,9 +22,20 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
-@app.get("/health")
-async def health():
+@app.get("/health/live")
+async def health_live():
     return "OK"
+
+
+@app.get("/health/ready")
+async def health_ready():
+    try:
+        metadata = await app.producer.list_topics(timeout=1.0)
+        if not metadata.brokers:
+            raise HTTPException(status_code=503, detail="No kafka brokers available")
+        return "OK"
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Something went wrong {e}")
 
 
 @app.post("/event")

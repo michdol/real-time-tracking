@@ -3,6 +3,7 @@ import json
 import sys
 
 from confluent_kafka import Consumer
+from pathlib import Path
 from settings import settings
 from consumer import consume
 
@@ -24,11 +25,17 @@ def main():
             continue
         consume(json.loads(message.value()), message.key().decode("utf-8"))
 
+        HEALTH_FILE.touch(exist_ok=True)
+
 
 if __name__ == "__main__":
     logger.info("Starting normalizer process")
+    HEALTH_FILE = Path("/tmp/healthy")
+    HEALTH_FILE.touch(exist_ok=True)
     try:
         main()
     except KeyboardInterrupt:
         pass
+    finally:
+        HEALTH_FILE.unlink(missing_ok=True)
     logger.info("Exitting normalizer process")

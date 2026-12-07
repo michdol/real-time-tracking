@@ -40,9 +40,10 @@ curl -fsSL https://githubusercontent.com | bash
 
 1. **Create the cluster** with a built-in registry (`registry.localhost:5000`) and port `80` mapped to Traefik Ingress:
    ```bash
-   k3d cluster create dev \
-     --registry-create registry.localhost:5000 \
-     -p "80:80@loadbalancer"
+    k3d cluster create dev \
+      --network redpanda-quickstart-multi-broker_redpanda_network \
+      --registry-create registry.localhost:5000 \
+      -p "80:80@loadbalancer"
    ```
 2. **Install KEDA** (required so `k8s/overlays/prod` `ScaledObject` manifests work):
    ```bash
