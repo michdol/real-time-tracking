@@ -125,7 +125,6 @@ class FluentFloatNormalizer:
             shipment_event_type=ShipmentEventType.SHIPMENT_EVENT_TYPE_CONF,
             document_type=DocumentType.DOCUMENT_TYPE_CBR,
             document_id=reference_id,
-            references=[po_reference],
         )
         shipment_envelope = self._default_envelope(event, shipment_event=shipment_event)
         vehicle_1_id = self._extract_id_from_relationships(event, "vh")

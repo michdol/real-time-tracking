@@ -1,5 +1,6 @@
 package normalizer.fluentfloat
 
+import cats.syntax.all.*
 import com.google.protobuf.timestamp.Timestamp
 import dcsa.tracking.v1.event.*
 import io.circe.parser.decode
@@ -34,7 +35,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       case FluentFloatEventType.CreateBookingRequest =>
         createBookingRequest(event)
       case FluentFloatEventType.ConfirmBookingAndVehicles =>
-        ???
+        confirmBookingAndVehicles(event)
       case FluentFloatEventType.IssueContainerReleaseOrder =>
         ???
       case FluentFloatEventType.PickUpEmptyContainer =>
@@ -84,19 +85,17 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
   private def defaultEventEnvelope(
       event: FluentFloatEvent,
       payload: EventEnvelope.Payload = EventEnvelope.Payload.Empty,
-      entityId: String
+      entityId: String,
+      eventType: String
   ): Either[NormalizationError, EventEnvelope] =
     // eventId: <source>:<raw_event_id>:<event_type>:<entity_id>
     for {
-      eventType <- FluentFloatEventType
-        .fromString(event.`type`)
-        .map(_.toDCSAEventType)
       eventTime <- TimestampUtils.parseIso(event.time)
 
       createdTime = TimestampUtils.toProtoTimestamp(now())
 
       envelope = EventEnvelope(
-        eventId = s"ff:${event.id}:${eventType.category}:${entityId}",
+        eventId = s"ff:${event.id}:${eventType}:${entityId}",
         eventDateTime = Some(eventTime),
         eventCreatedDateTime = Some(createdTime),
         payload = payload
@@ -107,10 +106,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       event: FluentFloatEvent
   ): Either[NormalizationError, List[EventEnvelope]] = {
     for {
-      orderId <- event
-        .relationshipIds("registered CO")
-        .headOption
-        .toRight(NormalizationError.MissingField("registered CO"))
+      orderId <- event.requireRelationshipId("registered CO")
 
       shipment = ShipmentEvent(
         eventClassifier = parseClassifier(event),
@@ -128,7 +124,8 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
-        entityId = orderId
+        entityId = orderId,
+        eventType = "shipment"
       )
 
     } yield List(envelope)
@@ -138,15 +135,8 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       event: FluentFloatEvent
   ): Either[NormalizationError, List[EventEnvelope]] = {
     for {
-      documentId <- event
-        .relationshipIds("created CBR")
-        .headOption
-        .toRight(NormalizationError.MissingField("created CBR"))
-
-      orderId <- event
-        .relationshipIds("CBR created for CO")
-        .headOption
-        .toRight(NormalizationError.MissingField("CBR created for CO"))
+      documentId <- event.requireRelationshipId("created CBR")
+      orderId <- event.requireRelationshipId("CBR created for CO")
 
       shipment = ShipmentEvent(
         eventClassifier = parseClassifier(event),
@@ -164,9 +154,59 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
-        entityId = documentId
+        entityId = documentId,
+        eventType = "shipment"
       )
     } yield List(envelope)
+  }
+
+  private def confirmBookingAndVehicles(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event.requireRelationshipId("BKG confirmed")
+
+      shipment = ShipmentEvent(
+        eventClassifier = parseClassifier(event),
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_CONF,
+        documentType = DocumentType.DOCUMENT_TYPE_BKG,
+        documentId = Some(documentId)
+      )
+      shipmentEnvelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId,
+        eventType = "shipment"
+      )
+
+      vehicleIds <- event.requireVehicleIds("VH booked")
+      vehicleEnvelopes <- vehicleIds.traverse { vehicleId =>
+        val transport = TransportEvent(
+          eventClassifier = EventClassifier.EVENT_CLASSIFIER_EST,
+          transportEventType = TransportEventType.TRANSPORT_EVENT_TYPE_DEPA,
+          transportCall = Some(
+            TransportCall(
+              transportCallId = vehicleId,
+              modeOfTransport =
+                ModeOfTransport.MODE_OF_TRANSPORT_TRUCK // TODO: is it always truck
+            )
+          ),
+          documentReferences = Seq(
+            DocumentReference(
+              documentType = DocumentType.DOCUMENT_TYPE_BKG,
+              documentValue = documentId
+            )
+          )
+        )
+        val defaultEnvelope = defaultEventEnvelope(
+          event = event,
+          payload = EventEnvelope.Payload.TransportEvent(transport),
+          entityId = vehicleId,
+          eventType = "transport"
+        )
+        defaultEnvelope
+      }
+    } yield shipmentEnvelope :: vehicleEnvelopes.toList
   }
 
   private def parseClassifier(event: FluentFloatEvent): EventClassifier =
@@ -178,4 +218,5 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       case Some("REQUESTED") => EventClassifier.EVENT_CLASSIFIER_REQ
       case _                 => EventClassifier.EVENT_CLASSIFIER_UNSPECIFIED
     }
+
 }

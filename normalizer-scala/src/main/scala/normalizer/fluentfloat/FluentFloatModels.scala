@@ -1,5 +1,6 @@
 package normalizer.fluentfloat
 
+import cats.data.NonEmptyList
 import io.circe.{Decoder, Json}
 import normalizer.NormalizationError
 import dcsa.tracking.v1.event.{
@@ -32,6 +33,25 @@ final case class FluentFloatEvent(
   def relationshipIds(qualifierName: String): List[String] =
     relationships
       .filter(_.qualifier == qualifierName)
+      .map(rel => rel.objectId)
+
+  def requireRelationshipId(
+      qualifierName: String
+  ): Either[NormalizationError, String] =
+    relationshipIds(qualifierName).headOption.toRight(
+      NormalizationError.MissingField(qualifierName)
+    )
+
+  def requireVehicleIds(
+      qualifierName: String
+  ): Either[NormalizationError, NonEmptyList[String]] =
+    NonEmptyList
+      .fromList(relationshipIdsEndWith(qualifierName))
+      .toRight(NormalizationError.MissingField(qualifierName))
+
+  def relationshipIdsEndWith(qualifierSuffix: String): List[String] =
+    relationships
+      .filter(_.qualifier.endsWith(qualifierSuffix))
       .map(rel => rel.objectId)
 }
 
@@ -148,35 +168,3 @@ enum DcsaEventType {
     case Transport(_) => "transport"
   }
 }
-
-/*
-{
-      "type": "Create Booking Request",
-      "attributes": [
-        {
-          "name": "Amount of Containers",
-          "value": 5
-        },
-        {
-          "name": "Status",
-          "value": "requested"
-        },
-        {
-          "name": "Classifier",
-          "value": "ACTUAL"
-        }
-      ],
-      "relationships": [
-        {
-          "objectId": "co2",
-          "qualifier": "CBR created for CO"
-        },
-        {
-          "objectId": "td1",
-          "qualifier": "created CBR"
-        }
-      ],
-      "id": "req_bkg_td1",
-      "time": "2023-05-23T08:22:17.000Z"
-    }
- * */

@@ -25,6 +25,9 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private lazy val createBookingRequestJson: String =
     loadFixture("fixtures/fluentfloat/create_booking_request.json")
 
+  private lazy val confirmBookingJson: String =
+    loadFixture("fixtures/fluentfloat/confirm_booking.json")
+
   /** Parses a raw JSON string, replaces a top-level field with a new JSON
     * value, and returns the serialized JSON string.
     *
@@ -143,4 +146,114 @@ class FluentFloatNormalizerSuite extends FunSuite {
     val result = normalizer.normalize(createBookingRequestJson)
     assertEquals(result, Right(List(baseBookingRequestEnvelope)))
   }
+
+  private val baseConfirmedBookingEnvelope = EventEnvelope(
+    eventId = "ff:conf_bkg_td1:shipment:td1",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-23T10:05:16.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withShipmentEvent(
+    ShipmentEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_CONF,
+      documentType = DocumentType.DOCUMENT_TYPE_BKG,
+      documentId = Some("td1")
+    )
+  )
+
+  private val expectedVh1DepartureEnvelope = EventEnvelope(
+    eventId = "ff:conf_bkg_td1:transport:vh1",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-30T09:00:00.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withTransportEvent(
+    TransportEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_EST,
+      transportEventType = TransportEventType.TRANSPORT_EVENT_TYPE_DEPA,
+      transportCall = Some(
+        TransportCall(
+          transportCallId = "vh1",
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_TRUCK
+        )
+      ),
+      documentReferences = Seq(
+        DocumentReference(DocumentType.DOCUMENT_TYPE_BKG, "td1")
+      )
+    )
+  )
+
+  private val expectedVh4DepartureEnvelope = EventEnvelope(
+    eventId = "ff:conf_bkg_td1:transport:vh4",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-06-09T09:00:00.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withTransportEvent(
+    TransportEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_EST,
+      transportEventType = TransportEventType.TRANSPORT_EVENT_TYPE_DEPA,
+      transportCall = Some(
+        TransportCall(
+          transportCallId = "vh4",
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_TRUCK
+        )
+      ),
+      documentReferences = Seq(
+        DocumentReference(DocumentType.DOCUMENT_TYPE_BKG, "td1")
+      )
+    )
+  )
+
+  test(
+    "normalize[Confirm Booking & Vehicles] correctly normalizes"
+  ) {
+    val result = normalizer.normalize(confirmBookingJson)
+
+    assertEquals(
+      result,
+      Right(
+        List(
+          baseConfirmedBookingEnvelope,
+          expectedVh1DepartureEnvelope,
+          expectedVh4DepartureEnvelope
+        )
+      )
+    )
+  }
+
+  test(
+    "normalize[Confirm Booking & Vehicles] no vehicles - MissingField returned"
+  ) {
+    val onlyClassifierAttr = Json.arr(
+      Json.obj(
+        "name" -> Json.fromString("Status"),
+        "value" -> Json.fromString("confirmed")
+      ),
+      Json.obj(
+        "name" -> Json.fromString("Classifier"),
+        "value" -> Json.fromString("ACTUAL")
+      )
+    )
+    val onlyBookingRel = Json.arr(
+      Json.obj(
+        "objectId" -> Json.fromString("td1"),
+        "qualifier" -> Json.fromString("BKG confirmed")
+      )
+    )
+
+    val noVehiclesJson =
+      withJsonField(
+        withJsonField(confirmBookingJson, "attributes", onlyClassifierAttr),
+        "relationships",
+        onlyBookingRel
+      )
+
+    assertEquals(
+      normalizer.normalize(noVehiclesJson),
+      Left(NormalizationError.MissingField("VH booked"))
+    )
+  }
+
 }

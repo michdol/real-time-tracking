@@ -1,0 +1,37 @@
+{
+  "type": "Confirm Booking & Vehicles",
+  "attributes": [
+    {
+      "name": "Status",
+      "value": "confirmed"
+    },
+    {
+      "name": "vh1 Estimated Departure",
+      "value": "2023-05-30T09:00:00.000Z"
+    },
+    {
+      "name": "vh4 Estimated Departure",
+      "value": "2023-06-09T09:00:00.000Z"
+    },
+    {
+      "name": "Classifier",
+      "value": "ACTUAL"
+    }
+  ],
+  "relationships": [
+    {
+      "objectId": "td1",
+      "qualifier": "BKG confirmed"
+    },
+    {
+      "objectId": "vh1",
+      "qualifier": "High-Prio VH booked"
+    },
+    {
+      "objectId": "vh4",
+      "qualifier": "Regular VH booked"
+    }
+  ],
+  "id": "conf_bkg_td1",
+  "time": "2023-05-23T10:05:16.000Z"
+}
