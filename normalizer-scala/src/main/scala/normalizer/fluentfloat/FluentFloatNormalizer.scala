@@ -16,7 +16,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       event <- decode[FluentFloatEvent](rawPayload).left.map(err =>
         NormalizationError.InvalidJson(err.getMessage)
       )
-      eventType <- FluentFloatEventType.fromString(event.`type`)
+      eventType <- event.toFluentFloatEventType
 
       envelopes <- mapEvent(event, eventType)
     } yield envelopes
@@ -82,7 +82,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       event: FluentFloatEvent,
       payload: EventEnvelope.Payload = EventEnvelope.Payload.Empty,
       entityId: String,
-      eventType: String
+      dcsaEventType: String
   ): Either[NormalizationError, EventEnvelope] =
     // eventId: <source>:<raw_event_id>:<event_type>:<entity_id>
     for {
@@ -91,7 +91,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       createdTime = TimestampUtils.toProtoTimestamp(now())
 
       envelope = EventEnvelope(
-        eventId = s"ff:${event.id}:${eventType}:${entityId}",
+        eventId = s"ff:${event.id}:${dcsaEventType}:${entityId}",
         eventDateTime = Some(eventTime),
         eventCreatedDateTime = Some(createdTime),
         payload = payload
@@ -121,7 +121,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
         entityId = orderId,
-        eventType = "shipment"
+        dcsaEventType = "shipment"
       )
 
     } yield List(envelope)
@@ -151,7 +151,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
         entityId = documentId,
-        eventType = "shipment"
+        dcsaEventType = "shipment"
       )
     } yield List(envelope)
   }
@@ -172,7 +172,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
         entityId = documentId,
-        eventType = "shipment"
+        dcsaEventType = "shipment"
       )
 
       vehicleIds <- event.requireVehicleIds("VH booked")
@@ -198,7 +198,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
           event = event,
           payload = EventEnvelope.Payload.TransportEvent(transport),
           entityId = vehicleId,
-          eventType = "transport"
+          dcsaEventType = "transport"
         )
         defaultEnvelope
       }

@@ -3,12 +3,7 @@ package normalizer.fluentfloat
 import cats.data.NonEmptyList
 import io.circe.{Decoder, Json}
 import normalizer.NormalizationError
-import dcsa.tracking.v1.event.{
-  EquipmentEventType,
-  ShipmentEventType,
-  TransportEventType,
-  EventClassifier
-}
+import dcsa.tracking.v1.event.EventClassifier
 
 
 final case class EventAttribute(name: String, value: Json)
@@ -64,6 +59,9 @@ final case class FluentFloatEvent(
       case Some("REQUESTED") => EventClassifier.EVENT_CLASSIFIER_REQ
       case _                 => EventClassifier.EVENT_CLASSIFIER_UNSPECIFIED
     }
+
+  def toFluentFloatEventType: Either[NormalizationError, FluentFloatEventType] =
+    FluentFloatEventType.fromString(`type`)
 }
 
 
@@ -110,9 +108,6 @@ enum FluentFloatEventType(val raw: String) {
   case SurrenderTransportDocument
       extends FluentFloatEventType("Surrender Transport Document")
   case CloseCustomerOrder extends FluentFloatEventType("Close Customer Order")
-
-  def toDCSAEventType: DcsaEventType =
-    FluentFloatEventType.toDCSAEventType(this)
 }
 
 
@@ -123,59 +118,4 @@ object FluentFloatEventType {
     values
       .find(_.raw == raw)
       .toRight(NormalizationError.UnknownEventType(raw))
-
-  def toDCSAEventType(eventType: FluentFloatEventType): DcsaEventType =
-    eventType match {
-      // Shipment Events
-      case RegisterCustomerOrder | CreateBookingRequest =>
-        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_RECE)
-      case ConfirmBookingAndVehicles =>
-        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_CONF)
-      case IssueContainerReleaseOrder | IssueTransportDocument |
-          IssueArrivalNotice | ClearImportCustomsAndIssueDeliveryOrder =>
-        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_ISSU)
-      case WeighContainerAndSubmitVGM | SubmitShippingInstruction =>
-        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_SUBM)
-      case DraftTransportDocument =>
-        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_DRFT)
-      case ClearExportCustoms =>
-        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_APPR)
-      case SurrenderTransportDocument =>
-        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_SURR)
-      case CloseCustomerOrder =>
-        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_CMPL)
-
-      // Equipment Events
-      case PickUpEmptyContainer | CollectGoods =>
-        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_PICK)
-      case GateInFullAtTerminal =>
-        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_GTIN)
-      case LoadToVehicle =>
-        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_LOAD)
-      case UnloadFromVehicle =>
-        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_DISC)
-      case DepartTerminalForDelivery =>
-        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_GTOT)
-      case UnloadGoods | ReturnEmptyContainer =>
-        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_DROP)
-
-      // Transport Events
-      case DriveToTerminal | DepartOriginPort =>
-        DcsaEventType.Transport(TransportEventType.TRANSPORT_EVENT_TYPE_DEPA)
-      case UpdateEstimatedArrival | ArriveAtDestination =>
-        DcsaEventType.Transport(TransportEventType.TRANSPORT_EVENT_TYPE_ARRI)
-    }
-}
-
-
-enum DcsaEventType {
-  case Shipment(eventType: ShipmentEventType)
-  case Equipment(eventType: EquipmentEventType)
-  case Transport(eventType: TransportEventType)
-
-  def category: String = this match {
-    case Shipment(_)  => "shipment"
-    case Equipment(_) => "equipment"
-    case Transport(_) => "transport"
-  }
 }
