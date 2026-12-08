@@ -105,7 +105,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       orderId <- event.requireRelationshipId("registered CO")
 
       shipment = ShipmentEvent(
-        eventClassifier = parseClassifier(event),
+        eventClassifier = event.parseClassifier,
         shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_RECE,
         documentType = DocumentType.DOCUMENT_TYPE_CBR,
         documentId = Some(orderId),
@@ -135,7 +135,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       orderId <- event.requireRelationshipId("CBR created for CO")
 
       shipment = ShipmentEvent(
-        eventClassifier = parseClassifier(event),
+        eventClassifier = event.parseClassifier,
         shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_REQS,
         documentType = DocumentType.DOCUMENT_TYPE_CBR,
         documentId = Some(documentId),
@@ -163,7 +163,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       documentId <- event.requireRelationshipId("BKG confirmed")
 
       shipment = ShipmentEvent(
-        eventClassifier = parseClassifier(event),
+        eventClassifier = event.parseClassifier,
         shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_CONF,
         documentType = DocumentType.DOCUMENT_TYPE_BKG,
         documentId = Some(documentId)
@@ -204,15 +204,4 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       }
     } yield shipmentEnvelope :: vehicleEnvelopes.toList
   }
-
-  private def parseClassifier(event: FluentFloatEvent): EventClassifier =
-    // TODO: implement remaining
-    event.stringAttribute("Classifier") match {
-      case Some("ACTUAL")    => EventClassifier.EVENT_CLASSIFIER_ACT
-      case Some("PLANNED")   => EventClassifier.EVENT_CLASSIFIER_PLN
-      case Some("ESTIMATED") => EventClassifier.EVENT_CLASSIFIER_EST
-      case Some("REQUESTED") => EventClassifier.EVENT_CLASSIFIER_REQ
-      case _                 => EventClassifier.EVENT_CLASSIFIER_UNSPECIFIED
-    }
-
 }

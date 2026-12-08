@@ -6,7 +6,8 @@ import normalizer.NormalizationError
 import dcsa.tracking.v1.event.{
   EquipmentEventType,
   ShipmentEventType,
-  TransportEventType
+  TransportEventType,
+  EventClassifier
 }
 
 
@@ -25,6 +26,7 @@ final case class FluentFloatEvent(
     attributes: List[EventAttribute],
     relationships: List[EventRelationship]
 ) derives io.circe.Decoder {
+
   def stringAttribute(attrName: String): Option[String] =
     attributes
       .find(attr => attr.name == attrName)
@@ -53,6 +55,15 @@ final case class FluentFloatEvent(
     relationships
       .filter(_.qualifier.endsWith(qualifierSuffix))
       .map(rel => rel.objectId)
+
+  def parseClassifier: EventClassifier =
+    stringAttribute("Classifier") match {
+      case Some("ACTUAL")    => EventClassifier.EVENT_CLASSIFIER_ACT
+      case Some("PLANNED")   => EventClassifier.EVENT_CLASSIFIER_PLN
+      case Some("ESTIMATED") => EventClassifier.EVENT_CLASSIFIER_EST
+      case Some("REQUESTED") => EventClassifier.EVENT_CLASSIFIER_REQ
+      case _                 => EventClassifier.EVENT_CLASSIFIER_UNSPECIFIED
+    }
 }
 
 
