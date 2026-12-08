@@ -21,28 +21,90 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
 
       createdTime = TimestampUtils.toProtoTimestamp(now())
 
-      envelopes <- mapEvent(event, eventType, eventTime, createdTime)
+      envelopes <- mapEvent(event, eventType)
     } yield envelopes
 
   private def mapEvent(
       event: FluentFloatEvent,
-      eventType: FluentFloatEventType,
-      eventTime: Timestamp,
-      createdTime: Timestamp
+      eventType: FluentFloatEventType
   ): Either[NormalizationError, List[EventEnvelope]] =
-    // TODO: implement remaining
     eventType match {
       case FluentFloatEventType.RegisterCustomerOrder =>
-        registerCustomerOrder(event, eventTime, createdTime)
+        registerCustomerOrder(event)
       case FluentFloatEventType.CreateBookingRequest =>
         ???
-      case _ => ???
+      case FluentFloatEventType.ConfirmBookingAndVehicles =>
+        ???
+      case FluentFloatEventType.IssueContainerReleaseOrder =>
+        ???
+      case FluentFloatEventType.PickUpEmptyContainer =>
+        ???
+      case FluentFloatEventType.CollectGoods =>
+        ???
+      case FluentFloatEventType.DriveToTerminal =>
+        ???
+      case FluentFloatEventType.WeighContainerAndSubmitVGM =>
+        ???
+      case FluentFloatEventType.GateInFullAtTerminal =>
+        ???
+      case FluentFloatEventType.ClearExportCustoms =>
+        ???
+      case FluentFloatEventType.SubmitShippingInstruction =>
+        ???
+      case FluentFloatEventType.DraftTransportDocument =>
+        ???
+      case FluentFloatEventType.LoadToVehicle =>
+        ???
+      case FluentFloatEventType.DepartOriginPort =>
+        ???
+      case FluentFloatEventType.IssueTransportDocument =>
+        ???
+      case FluentFloatEventType.UpdateEstimatedArrival =>
+        ???
+      case FluentFloatEventType.ArriveAtDestination =>
+        ???
+      case FluentFloatEventType.IssueArrivalNotice =>
+        ???
+      case FluentFloatEventType.UnloadFromVehicle =>
+        ???
+      case FluentFloatEventType.ClearImportCustomsAndIssueDeliveryOrder =>
+        ???
+      case FluentFloatEventType.DepartTerminalForDelivery =>
+        ???
+      case FluentFloatEventType.UnloadGoods =>
+        ???
+      case FluentFloatEventType.ReturnEmptyContainer =>
+        ???
+      case FluentFloatEventType.SurrenderTransportDocument =>
+        ???
+      case FluentFloatEventType.CloseCustomerOrder =>
+        ???
     }
 
-  private def registerCustomerOrder(
+  private def defaultEventEnvelope(
       event: FluentFloatEvent,
-      eventTime: Timestamp,
-      createdTime: Timestamp
+      payload: EventEnvelope.Payload = EventEnvelope.Payload.Empty,
+      entityId: String
+  ): Either[NormalizationError, EventEnvelope] =
+    // eventId: <source>:<raw_event_id>:<event_type>:<entity_id>
+    for {
+      eventType <- FluentFloatEventType
+        .fromString(event.`type`)
+        .map(_.toDCSAEventType)
+      eventTime <- TimestampUtils.parseIso(event.time)
+
+      createdTime = TimestampUtils.toProtoTimestamp(now())
+
+      envelope = EventEnvelope(
+        eventId = s"ff:${event.id}:${eventType.category}:${entityId}",
+        eventDateTime = Some(eventTime),
+        eventCreatedDateTime = Some(createdTime),
+        payload = payload
+      )
+    } yield envelope
+
+  private def registerCustomerOrder(
+      event: FluentFloatEvent
   ): Either[NormalizationError, List[EventEnvelope]] = {
     for {
       orderId <- event
@@ -63,18 +125,32 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         )
       )
 
-      envelope = EventEnvelope(
-        eventId = s"EVT${event.id}",
-        eventDateTime = Some(eventTime),
-        eventCreatedDateTime = Some(createdTime)
-      ).withShipmentEvent(shipment)
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = orderId
+      )
+
     } yield List(envelope)
   }
+
+  private def createBookingRequest(
+      event: FluentFloatEvent,
+      eventTime: Timestamp,
+      createdTime: Timestamp
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+
+    ???
+  }
+
   private def parseClassifier(event: FluentFloatEvent): EventClassifier =
     // TODO: implement remaining
     event.stringAttribute("Classifier") match {
-      case Some("ACTUAL") => EventClassifier.EVENT_CLASSIFIER_ACT
-      case _              => EventClassifier.EVENT_CLASSIFIER_UNSPECIFIED
+      case Some("ACTUAL")    => EventClassifier.EVENT_CLASSIFIER_ACT
+      case Some("PLANNED")   => EventClassifier.EVENT_CLASSIFIER_PLN
+      case Some("ESTIMATED") => EventClassifier.EVENT_CLASSIFIER_EST
+      case Some("REQUESTED") => EventClassifier.EVENT_CLASSIFIER_REQ
+      case _                 => EventClassifier.EVENT_CLASSIFIER_UNSPECIFIED
     }
 }
 

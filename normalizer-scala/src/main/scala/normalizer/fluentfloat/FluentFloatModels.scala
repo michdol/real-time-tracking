@@ -2,6 +2,11 @@ package normalizer.fluentfloat
 
 import io.circe.{Decoder, Json}
 import normalizer.NormalizationError
+import dcsa.tracking.v1.event.{
+  EquipmentEventType,
+  ShipmentEventType,
+  TransportEventType
+}
 
 
 final case class EventAttribute(name: String, value: Json)
@@ -40,6 +45,43 @@ enum FluentFloatEventType(val raw: String) {
       extends FluentFloatEventType("Confirm Booking & Vehicles")
   case IssueContainerReleaseOrder
       extends FluentFloatEventType("Issue Container Release Order")
+  case PickUpEmptyContainer
+      extends FluentFloatEventType("Pick Up Empty Container")
+  case CollectGoods extends FluentFloatEventType("Collect Goods")
+  case DriveToTerminal extends FluentFloatEventType("Drive to Terminal")
+  case WeighContainerAndSubmitVGM
+      extends FluentFloatEventType("Weigh Container & Submit VGM")
+  case GateInFullAtTerminal
+      extends FluentFloatEventType("Gate In Full at Terminal")
+  case ClearExportCustoms extends FluentFloatEventType("Clear Export Customs")
+  case SubmitShippingInstruction
+      extends FluentFloatEventType("Submit Shipping Instruction")
+  case DraftTransportDocument
+      extends FluentFloatEventType("Draft Transport Document")
+  case LoadToVehicle extends FluentFloatEventType("Load to Vehicle")
+  case DepartOriginPort extends FluentFloatEventType("Depart Origin Port")
+  case IssueTransportDocument
+      extends FluentFloatEventType("Issue Transport Document")
+  case UpdateEstimatedArrival
+      extends FluentFloatEventType("Update Estimated Arrival")
+  case ArriveAtDestination extends FluentFloatEventType("Arrive at Destination")
+  case IssueArrivalNotice extends FluentFloatEventType("Issue Arrival Notice")
+  case UnloadFromVehicle extends FluentFloatEventType("Unload from Vehicle")
+  case ClearImportCustomsAndIssueDeliveryOrder
+      extends FluentFloatEventType(
+        "Clear Import Customs & Issue Delivery Order"
+      )
+  case DepartTerminalForDelivery
+      extends FluentFloatEventType("Depart Terminal for Delivery")
+  case UnloadGoods extends FluentFloatEventType("Unload Goods")
+  case ReturnEmptyContainer
+      extends FluentFloatEventType("Return Empty Container")
+  case SurrenderTransportDocument
+      extends FluentFloatEventType("Surrender Transport Document")
+  case CloseCustomerOrder extends FluentFloatEventType("Close Customer Order")
+
+  def toDCSAEventType: DcsaEventType =
+    FluentFloatEventType.toDCSAEventType(this)
 }
 
 
@@ -50,4 +92,91 @@ object FluentFloatEventType {
     values
       .find(_.raw == raw)
       .toRight(NormalizationError.UnknownEventType(raw))
+
+  def toDCSAEventType(eventType: FluentFloatEventType): DcsaEventType =
+    eventType match {
+      // Shipment Events
+      case RegisterCustomerOrder | CreateBookingRequest =>
+        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_RECE)
+      case ConfirmBookingAndVehicles =>
+        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_CONF)
+      case IssueContainerReleaseOrder | IssueTransportDocument |
+          IssueArrivalNotice | ClearImportCustomsAndIssueDeliveryOrder =>
+        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_ISSU)
+      case WeighContainerAndSubmitVGM | SubmitShippingInstruction =>
+        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_SUBM)
+      case DraftTransportDocument =>
+        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_DRFT)
+      case ClearExportCustoms =>
+        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_APPR)
+      case SurrenderTransportDocument =>
+        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_SURR)
+      case CloseCustomerOrder =>
+        DcsaEventType.Shipment(ShipmentEventType.SHIPMENT_EVENT_TYPE_CMPL)
+
+      // Equipment Events
+      case PickUpEmptyContainer | CollectGoods =>
+        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_PICK)
+      case GateInFullAtTerminal =>
+        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_GTIN)
+      case LoadToVehicle =>
+        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_LOAD)
+      case UnloadFromVehicle =>
+        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_DISC)
+      case DepartTerminalForDelivery =>
+        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_GTOT)
+      case UnloadGoods | ReturnEmptyContainer =>
+        DcsaEventType.Equipment(EquipmentEventType.EQUIPMENT_EVENT_TYPE_DROP)
+
+      // Transport Events
+      case DriveToTerminal | DepartOriginPort =>
+        DcsaEventType.Transport(TransportEventType.TRANSPORT_EVENT_TYPE_DEPA)
+      case UpdateEstimatedArrival | ArriveAtDestination =>
+        DcsaEventType.Transport(TransportEventType.TRANSPORT_EVENT_TYPE_ARRI)
+    }
 }
+
+
+enum DcsaEventType {
+  case Shipment(eventType: ShipmentEventType)
+  case Equipment(eventType: EquipmentEventType)
+  case Transport(eventType: TransportEventType)
+
+  def category: String = this match {
+    case Shipment(_)  => "shipment"
+    case Equipment(_) => "equipment"
+    case Transport(_) => "transport"
+  }
+}
+
+/*
+{
+      "type": "Create Booking Request",
+      "attributes": [
+        {
+          "name": "Amount of Containers",
+          "value": 5
+        },
+        {
+          "name": "Status",
+          "value": "requested"
+        },
+        {
+          "name": "Classifier",
+          "value": "ACTUAL"
+        }
+      ],
+      "relationships": [
+        {
+          "objectId": "co2",
+          "qualifier": "CBR created for CO"
+        },
+        {
+          "objectId": "td1",
+          "qualifier": "created CBR"
+        }
+      ],
+      "id": "req_bkg_td1",
+      "time": "2023-05-23T08:22:17.000Z"
+    }
+ * */

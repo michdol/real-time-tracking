@@ -11,12 +11,12 @@ import normalizer.{NormalizationError, TimestampUtils}
 
 
 class FluentFloatNormalizerSuite extends FunSuite {
-  /* TEST DATA */
+  /* ====================== TEST DATA ====================== */
   private val fixedInstant = Instant.parse("2025-01-01T00:00:00Z")
   private val normalizer = new FluentFloatNormalizer(now = () => fixedInstant)
 
   private val baseExpectedEnvelope = EventEnvelope(
-    eventId = "EVTreg_co2",
+    eventId = "ff:reg_co2:shipment:co2",
     eventDateTime = Some(
       TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-22T18:33:30.000Z"))
     ),
@@ -31,7 +31,7 @@ class FluentFloatNormalizerSuite extends FunSuite {
     )
   )
 
-  /* HELPER FUNCTIONS */
+  /* ====================== HELPERS ====================== */
   private def loadFixture(path: String): String =
     Using.resource(Source.fromResource(path))(_.mkString)
 
