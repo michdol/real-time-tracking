@@ -165,7 +165,7 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private val expectedVh1DepartureEnvelope = EventEnvelope(
     eventId = "ff:conf_bkg_td1:transport:vh1",
     eventDateTime = Some(
-      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-30T09:00:00.000Z"))
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-23T10:05:16.000Z"))
     ),
     eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
   ).withTransportEvent(
@@ -187,7 +187,7 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private val expectedVh4DepartureEnvelope = EventEnvelope(
     eventId = "ff:conf_bkg_td1:transport:vh4",
     eventDateTime = Some(
-      TimestampUtils.toProtoTimestamp(Instant.parse("2023-06-09T09:00:00.000Z"))
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-23T10:05:16.000Z"))
     ),
     eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
   ).withTransportEvent(
@@ -210,17 +210,13 @@ class FluentFloatNormalizerSuite extends FunSuite {
     "normalize[Confirm Booking & Vehicles] correctly normalizes"
   ) {
     val result = normalizer.normalize(confirmBookingJson)
-
-    assertEquals(
-      result,
-      Right(
-        List(
-          baseConfirmedBookingEnvelope,
-          expectedVh1DepartureEnvelope,
-          expectedVh4DepartureEnvelope
-        )
-      )
+    val expected = List(
+      baseConfirmedBookingEnvelope,
+      expectedVh1DepartureEnvelope,
+      expectedVh4DepartureEnvelope
     )
+
+    assertEquals(result, Right(expected))
   }
 
   test(

@@ -18,9 +18,6 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         NormalizationError.InvalidJson(err.getMessage)
       )
       eventType <- FluentFloatEventType.fromString(event.`type`)
-      eventTime <- TimestampUtils.parseIso(event.time)
-
-      createdTime = TimestampUtils.toProtoTimestamp(now())
 
       envelopes <- mapEvent(event, eventType)
     } yield envelopes
