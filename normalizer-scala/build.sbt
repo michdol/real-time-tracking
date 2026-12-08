@@ -50,3 +50,9 @@ lazy val root = (project in file("."))
     },
     assembly / assemblyJarName := "normalizer.jar"
   )
+
+scalacOptions ++= Seq(
+  "-deprecation",
+  "-feature",
+  "-Wunused:all"
+)

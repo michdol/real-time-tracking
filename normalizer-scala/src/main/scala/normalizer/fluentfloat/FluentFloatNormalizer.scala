@@ -1,6 +1,5 @@
 package normalizer.fluentfloat
 
-import cats.syntax.all.*
 import com.google.protobuf.timestamp.Timestamp
 import dcsa.tracking.v1.event.*
 import io.circe.parser.decode

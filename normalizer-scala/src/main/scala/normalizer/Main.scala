@@ -7,7 +7,7 @@ import fs2.kafka.*
 import io.circe.parser.*
 import java.nio.file.{Files, Paths, StandardOpenOption}
 import scala.concurrent.duration.*
-import dcsa.tracking.v1.event.*
+
 
 object Main extends IOApp.Simple:
 
