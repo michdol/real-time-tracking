@@ -32,7 +32,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       case FluentFloatEventType.RegisterCustomerOrder =>
         registerCustomerOrder(event)
       case FluentFloatEventType.CreateBookingRequest =>
-        ???
+        createBookingRequest(event)
       case FluentFloatEventType.ConfirmBookingAndVehicles =>
         ???
       case FluentFloatEventType.IssueContainerReleaseOrder =>
@@ -135,12 +135,38 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
   }
 
   private def createBookingRequest(
-      event: FluentFloatEvent,
-      eventTime: Timestamp,
-      createdTime: Timestamp
+      event: FluentFloatEvent
   ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event
+        .relationshipIds("created CBR")
+        .headOption
+        .toRight(NormalizationError.MissingField("created CBR"))
 
-    ???
+      orderId <- event
+        .relationshipIds("CBR created for CO")
+        .headOption
+        .toRight(NormalizationError.MissingField("CBR created for CO"))
+
+      shipment = ShipmentEvent(
+        eventClassifier = parseClassifier(event),
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_REQS,
+        documentType = DocumentType.DOCUMENT_TYPE_CBR,
+        documentId = Some(documentId),
+        references = Seq(
+          Reference(
+            referenceType = ReferenceType.REFERENCE_TYPE_PO,
+            referenceValue = orderId
+          )
+        )
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId
+      )
+    } yield List(envelope)
   }
 
   private def parseClassifier(event: FluentFloatEvent): EventClassifier =
@@ -153,27 +179,3 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       case _                 => EventClassifier.EVENT_CLASSIFIER_UNSPECIFIED
     }
 }
-
-/*
-{
-      "type": "Register Customer Order",
-      "attributes": [
-        {
-          "name": "Amount of Goods",
-          "value": 1300
-        },
-        {
-          "name": "Classifier",
-          "value": "ACTUAL"
-        }
-      ],
-      "relationships": [
-        {
-          "objectId": "co2",
-          "qualifier": "registered CO"
-        }
-      ],
-      "id": "reg_co2",
-      "time": "2023-05-22T18:33:30.000Z"
-    }
- * */

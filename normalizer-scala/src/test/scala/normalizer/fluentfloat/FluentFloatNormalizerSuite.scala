@@ -15,28 +15,15 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private val fixedInstant = Instant.parse("2025-01-01T00:00:00Z")
   private val normalizer = new FluentFloatNormalizer(now = () => fixedInstant)
 
-  private val baseExpectedEnvelope = EventEnvelope(
-    eventId = "ff:reg_co2:shipment:co2",
-    eventDateTime = Some(
-      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-22T18:33:30.000Z"))
-    ),
-    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
-  ).withShipmentEvent(
-    ShipmentEvent(
-      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
-      shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_RECE,
-      documentType = DocumentType.DOCUMENT_TYPE_CBR,
-      documentId = Some("co2"),
-      references = Seq(Reference(ReferenceType.REFERENCE_TYPE_PO, "co2"))
-    )
-  )
-
   /* ====================== HELPERS ====================== */
   private def loadFixture(path: String): String =
     Using.resource(Source.fromResource(path))(_.mkString)
 
   private def rawRegisterCoEvent: String =
     loadFixture("fixtures/fluentfloat/register_co.json")
+
+  private lazy val createBookingRequestJson: String =
+    loadFixture("fixtures/fluentfloat/create_booking_request.json")
 
   /** Parses a raw JSON string, replaces a top-level field with a new JSON
     * value, and returns the serialized JSON string.
@@ -60,16 +47,33 @@ class FluentFloatNormalizerSuite extends FunSuite {
       .getOrElse(fail(s"Failed to set field '$field' on fixture JSON"))
 
   /* ====================== TEST ====================== */
+
+  private val baseCustomerOrderEnvelope = EventEnvelope(
+    eventId = "ff:reg_co2:shipment:co2",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-22T18:33:30.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withShipmentEvent(
+    ShipmentEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_RECE,
+      documentType = DocumentType.DOCUMENT_TYPE_CBR,
+      documentId = Some("co2"),
+      references = Seq(Reference(ReferenceType.REFERENCE_TYPE_PO, "co2"))
+    )
+  )
+
   test(
     "normalize[Register Customer Order] correctly normalizes"
   ) {
-    val expected = Right(List(baseExpectedEnvelope))
+    val expected = Right(List(baseCustomerOrderEnvelope))
     val result = normalizer.normalize(rawRegisterCoEvent)
     assertEquals(result, expected)
   }
 
   test(
-    "normalize[Register Customer Order] no related documentId - MissingField returned"
+    "normalize[Register Customer Order] no orderId - MissingField returned"
   ) {
     val noRelationships =
       withJsonField(rawRegisterCoEvent, "relationships", Json.arr())
@@ -112,5 +116,31 @@ class FluentFloatNormalizerSuite extends FunSuite {
     val result = normalizer.normalize(badTimeJson)
 
     assert(result.swap.exists(_.isInstanceOf[NormalizationError.InvalidJson]))
+  }
+
+  private val baseBookingRequestEnvelope = EventEnvelope(
+    eventId = "ff:req_bkg_td1:shipment:td1",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-23T08:22:17.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withShipmentEvent(
+    ShipmentEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_REQS,
+      documentType = DocumentType.DOCUMENT_TYPE_CBR,
+      documentId = Some("td1"),
+      references = Seq(
+        Reference(
+          referenceType = ReferenceType.REFERENCE_TYPE_PO,
+          referenceValue = "co2"
+        )
+      )
+    )
+  )
+
+  test("normalize[Create Booking Request] correctly normalizes") {
+    val result = normalizer.normalize(createBookingRequestJson)
+    assertEquals(result, Right(List(baseBookingRequestEnvelope)))
   }
 }
