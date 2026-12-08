@@ -1,0 +1,52 @@
+ThisBuild / scalaVersion := "3.6.3"
+ThisBuild / version := "0.1.0"
+
+// Confluent repository is required for Kafka Protobuf Schema Registry serializers
+resolvers += "Confluent" at "https://packages.confluent.io/maven/"
+
+val fs2KafkaVersion = "3.6.0"
+val circeVersion = "0.14.10"
+
+lazy val root = (project in file("."))
+  .settings(
+    name := "normalizer-scala",
+    libraryDependencies ++= Seq(
+      // Cats Effect & FS2 Streaming
+      "org.typelevel" %% "cats-effect" % "3.5.7",
+      "com.github.fd4s" %% "fs2-kafka" % fs2KafkaVersion,
+      "com.github.fd4s" %% "fs2-kafka-vulcan" % fs2KafkaVersion,
+
+      // Confluent Schema Registry + Protobuf Serializer
+      "io.confluent" % "kafka-protobuf-serializer" % "8.4.1",
+      "com.thesamet.scalapb" %% "scalapb-runtime" % scalapb.compiler.Version.scalapbVersion % "protobuf",
+
+      // JSON parsing for raw incoming events
+      "io.circe" %% "circe-core" % circeVersion,
+      "io.circe" %% "circe-generic" % circeVersion,
+      "io.circe" %% "circe-parser" % circeVersion,
+
+      // Logging
+      "org.typelevel" %% "log4cats-slf4j" % "2.7.0",
+      "ch.qos.logback" % "logback-classic" % "1.5.16",
+
+      // Testing (MUnit + Cats Effect integration)
+      "org.scalameta" %% "munit" % "1.0.4" % Test,
+      "org.typelevel" %% "munit-cats-effect" % "2.0.0" % Test
+    ),
+
+    // Compile .proto files into Scala 3 case classes
+    Compile / PB.targets := Seq(
+      scalapb.gen(scala3Sources =
+        true
+      ) -> (Compile / sourceManaged).value / "scalapb"
+    ),
+
+    // Merge strategy for building a clean fat JAR via `sbt assembly`
+    assembly / assemblyMergeStrategy := {
+      case PathList("META-INF", "services", _*) => MergeStrategy.concat
+      case PathList("META-INF", _*)             => MergeStrategy.discard
+      case "module-info.class"                  => MergeStrategy.discard
+      case x => (assembly / assemblyMergeStrategy).value(x)
+    },
+    assembly / assemblyJarName := "normalizer.jar"
+  )

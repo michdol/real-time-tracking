@@ -1,0 +1,21 @@
+{
+  "type": "Register Customer Order",
+  "attributes": [
+    {
+      "name": "Amount of Goods",
+      "value": 1300
+    },
+    {
+      "name": "Classifier",
+      "value": "ACTUAL"
+    }
+  ],
+  "relationships": [
+    {
+      "objectId": "co2",
+      "qualifier": "registered CO"
+    }
+  ],
+  "id": "reg_co2",
+  "time": "2023-05-22T18:33:30.000Z"
+}

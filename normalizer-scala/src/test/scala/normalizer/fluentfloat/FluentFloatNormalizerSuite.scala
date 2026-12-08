@@ -1,0 +1,116 @@
+package normalizer.fluentfloat
+
+import io.circe.parser.parse
+import io.circe.Json
+import dcsa.tracking.v1.event.*
+import java.time.Instant
+import munit.FunSuite
+import scala.io.Source
+import scala.util.Using
+import normalizer.{NormalizationError, TimestampUtils}
+
+
+class FluentFloatNormalizerSuite extends FunSuite {
+  /* TEST DATA */
+  private val fixedInstant = Instant.parse("2025-01-01T00:00:00Z")
+  private val normalizer = new FluentFloatNormalizer(now = () => fixedInstant)
+
+  private val baseExpectedEnvelope = EventEnvelope(
+    eventId = "EVTreg_co2",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-22T18:33:30.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withShipmentEvent(
+    ShipmentEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_RECE,
+      documentType = DocumentType.DOCUMENT_TYPE_CBR,
+      documentId = Some("co2"),
+      references = Seq(Reference(ReferenceType.REFERENCE_TYPE_PO, "co2"))
+    )
+  )
+
+  /* HELPER FUNCTIONS */
+  private def loadFixture(path: String): String =
+    Using.resource(Source.fromResource(path))(_.mkString)
+
+  private def rawRegisterCoEvent: String =
+    loadFixture("fixtures/fluentfloat/register_co.json")
+
+  /** Parses a raw JSON string, replaces a top-level field with a new JSON
+    * value, and returns the serialized JSON string.
+    *
+    * Fails the test immediately if `raw` is not valid JSON.
+    *
+    * @param raw
+    *   the original JSON string (e.g., loaded from a test fixture)
+    * @param field
+    *   the top-level JSON key to overwrite
+    * @param value
+    *   the new Circe `Json` value to set (e.g., `Json.arr()`,
+    *   `Json.fromString(...)`)
+    * @return
+    *   the updated, compact JSON string
+    */
+  private def withJsonField(raw: String, field: String, value: Json): String =
+    parse(raw).toOption
+      .flatMap(_.hcursor.downField(field).set(value).top)
+      .map(_.noSpaces)
+      .getOrElse(fail(s"Failed to set field '$field' on fixture JSON"))
+
+  /* ====================== TEST ====================== */
+  test(
+    "normalize[Register Customer Order] correctly normalizes"
+  ) {
+    val expected = Right(List(baseExpectedEnvelope))
+    val result = normalizer.normalize(rawRegisterCoEvent)
+    assertEquals(result, expected)
+  }
+
+  test(
+    "normalize[Register Customer Order] no related documentId - MissingField returned"
+  ) {
+    val noRelationships =
+      withJsonField(rawRegisterCoEvent, "relationships", Json.arr())
+    val expected = Left(NormalizationError.MissingField("registered CO"))
+    val result = normalizer.normalize(noRelationships)
+
+    assertEquals(result, expected)
+  }
+
+  test(
+    "normalize[Register Customer Order] unrecognized event type - UnknownEventType"
+  ) {
+    val unknownTypeJson =
+      withJsonField(
+        rawRegisterCoEvent,
+        "type",
+        Json.fromString("Unknown Event")
+      )
+    val expected = Left(NormalizationError.UnknownEventType("Unknown Event"))
+
+    assertEquals(normalizer.normalize(unknownTypeJson), expected)
+  }
+
+  test(
+    "normalize[Register Customer Order] invalid json - InvalidJson"
+  ) {
+    val result = normalizer.normalize("{bad")
+    assert(result.swap.exists(_.isInstanceOf[NormalizationError.InvalidJson]))
+  }
+
+  test(
+    "normalize[Register Customer Order] invalid timestamp - InvalidJson"
+  ) {
+    val badTimeJson =
+      withJsonField(
+        rawRegisterCoEvent,
+        "time",
+        Json.fromString("not-a-timestamp")
+      )
+    val result = normalizer.normalize(badTimeJson)
+
+    assert(result.swap.exists(_.isInstanceOf[NormalizationError.InvalidJson]))
+  }
+}

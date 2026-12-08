@@ -14,3 +14,49 @@ package.json
 .terraform/
 *.tfstate
 *.tfstate.backup
+
+
+# --- Secrets & Environment ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+kubeconfig*
+
+# --- Python & uv ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# --- Scala & sbt (CRITICAL: prevents gigabytes of build artifacts in Git) ---
+target/
+project/target/
+project/project/
+.bsp/
+.bloop/
+.metals/
+*.class
+*.log
+metals.sbt
+
+# --- Tilt & Local Dev ---
+.tiltbuild/
+tilt_modules/
+
+# --- OS & Editors (Neovim / WSL2 / VS Code) ---
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
