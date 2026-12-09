@@ -37,7 +37,9 @@ object KafkaConfig {
 
 final case class DynamoDBConfig(
     tableName: String,
-    ttlSeconds: Long
+    ttlSeconds: Long,
+    region: String,
+    endpoint: Option[String]
 )
 
 
@@ -49,7 +51,9 @@ object DynamoDBConfig {
       ttlSeconds = sys.env
         .get("FLUENT_FLOAT_TTL_SECONDS")
         .flatMap(_.toLongOption)
-        .getOrElse(86400L)
+        .getOrElse(86400L),
+      region = sys.env.getOrElse("DYNAMODB_REGION", "us-east-1"),
+      endpoint = sys.env.get("DYNAMODB_URL").filter(_.nonEmpty)
     )
   }
 }
