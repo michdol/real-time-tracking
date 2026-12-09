@@ -64,6 +64,7 @@ lazy val root = (project in file("."))
       case PathList("META-INF", "services", _*) => MergeStrategy.concat
       case PathList("META-INF", _*)             => MergeStrategy.discard
       case "module-info.class"                  => MergeStrategy.discard
+      case PathList("google", "protobuf", _*)   => MergeStrategy.first
       case x => (assembly / assemblyMergeStrategy).value(x)
     },
     assembly / assemblyJarName := "normalizer.jar"
