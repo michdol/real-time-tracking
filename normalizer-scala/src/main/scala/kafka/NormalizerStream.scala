@@ -19,8 +19,13 @@ class NormalizerStream(
 
   private def publishIfNew(envelope: EventEnvelope): IO[Unit] =
     for {
-      acquired <- idempotencyStore.tryAcquire(envelope.eventId)
-      _ <- if (acquired) producer.publishNormalized(envelope) else IO.unit
+      alreadyProcessed <- idempotencyStore.exists(envelope.eventId)
+      _ <-
+        if (alreadyProcessed) IO.unit
+        else
+          producer.publishNormalized(envelope) *> idempotencyStore.record(
+            envelope.eventId
+          )
     } yield ()
 
   private def processMessage(rawValue: String): IO[Unit] =

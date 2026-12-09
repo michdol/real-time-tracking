@@ -5,8 +5,8 @@ import scala.jdk.CollectionConverters.*
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient
 import software.amazon.awssdk.services.dynamodb.model.{
   AttributeValue,
-  ConditionalCheckFailedException,
-  PutItemRequest
+  PutItemRequest,
+  GetItemRequest
 }
 
 
@@ -16,7 +16,20 @@ class DynamoIdempotencyStore(
     ttlSeconds: Long
 ) extends IdempotencyStore {
 
-  override def tryAcquire(eventId: String): IO[Boolean] =
+  override def exists(eventId: String): IO[Boolean] = {
+    val request = GetItemRequest
+      .builder()
+      .tableName(tableName)
+      .key(
+        Map("event_id" -> AttributeValue.builder().s(eventId).build()).asJava
+      )
+      .build()
+
+    IO.fromCompletableFuture(IO.delay(client.getItem(request)))
+      .map(_.hasItem)
+  }
+
+  override def record(eventId: String): IO[Unit] =
     for {
       now <- IO.realTimeInstant
       expiresAt = now.getEpochSecond + ttlSeconds
@@ -29,14 +42,11 @@ class DynamoIdempotencyStore(
         .builder()
         .tableName(tableName)
         .item(item)
-        .conditionExpression("attribute_not_exists(event_id)")
         .build()
 
-      acquired <- IO
+      _ <- IO
         .fromCompletableFuture(IO.delay(client.putItem(request)))
-        .as(true)
-        .recover { case _: ConditionalCheckFailedException =>
-          false
-        }
-    } yield acquired
+        .void
+    } yield ()
+
 }

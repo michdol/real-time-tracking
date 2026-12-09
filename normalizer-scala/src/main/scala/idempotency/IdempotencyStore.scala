@@ -3,18 +3,30 @@ package idempotency
 import cats.effect.IO
 
 
-/** Atomic deduplication store used to guarantee idempotent event processing. */
+/** Deduplication store used to track processed events and avoid duplicate
+  * publishing.
+  */
 trait IdempotencyStore {
 
-  /** Attempts to atomically claim an `eventId` before publishing downstream.
+  /** Checks whether an `eventId` has already been processed and recorded.
     *
     * @param eventId
     *   deterministic identifier of the normalized event
     * @return
-    *   `true` if the `eventId` was newly recorded (caller should publish),
-    *   `false` if it was already processed (caller should skip publishing).
-    *   Fails the `IO` on underlying storage/network errors so Kafka offsets are
-    *   not committed.
+    *   `true` if the `eventId` already exists in the store (caller should skip
+    *   publishing), `false` if it has not been processed yet. Fails the `IO` on
+    *   underlying storage/network errors so Kafka offsets are not committed.
     */
-  def tryAcquire(eventId: String): IO[Boolean]
+  def exists(eventId: String): IO[Boolean]
+
+  /** Persists an `eventId` in the store after the event has been published
+    * downstream.
+    *
+    * @param eventId
+    *   deterministic identifier of the normalized event
+    * @return
+    *   an `IO` that completes once the record is stored; fails the `IO` on
+    *   storage/network errors so Kafka offsets are not committed
+    */
+  def record(eventId: String): IO[Unit]
 }

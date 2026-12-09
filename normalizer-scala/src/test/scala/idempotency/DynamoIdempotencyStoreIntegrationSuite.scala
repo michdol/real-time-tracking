@@ -90,21 +90,22 @@ class DynamoIdempotencyStoreIntegrationSuite
       }
     }
 
-  test("tryAcquire returns true for a new eventId and false for a duplicate") {
+  test("exists retuns false before record and false after") {
     withStore { (_, store) =>
       for {
-        first <- store.tryAcquire("ff:reg_co2:shipment:co2")
-        second <- store.tryAcquire("ff:reg_co2:shipment:co2")
+        before <- store.exists("ff:reg_co2:shipment:co2")
+        _ <- store.record("ff:reg_co2:shipment:co2")
+        after <- store.exists("ff:reg_co2:shipment:co2")
       } yield {
-        assertEquals(first, true)
-        assertEquals(second, false)
+        assertEquals(before, false)
+        assertEquals(after, true)
       }
     }
   }
 
-  test("tryAcquire stores expected ttl") {
+  test("record stores the expected ttl attribute on the DynamoDB item") {
     withStore { (client, store) =>
-      val eventId = "ff:reg_co2:shipment:co3"
+      val eventId = "ff:ttl_check:shipment:co2"
       val getReq = GetItemRequest
         .builder()
         .tableName(tableName)
@@ -115,11 +116,10 @@ class DynamoIdempotencyStoreIntegrationSuite
 
       for {
         before <- IO.realTimeInstant
-        acquired <- store.tryAcquire(eventId)
+        _ <- store.record(eventId)
         response <- IO.fromCompletableFuture(IO.delay(client.getItem(getReq)))
         after <- IO.realTimeInstant
       } yield {
-        assertEquals(acquired, true)
         assert(response.hasItem, "Expected item to exist in DynamoDB")
 
         val storedTtl = response.item().get("ttl").n().toLong

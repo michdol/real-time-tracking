@@ -18,11 +18,11 @@ class NormalizerStreamSuite extends CatsEffectSuite {
   private class FakeIdempotencyStore(seenRef: Ref[IO, Set[String]])
       extends IdempotencyStore {
 
-    override def tryAcquire(eventId: String): IO[Boolean] =
-      seenRef.modify { seen =>
-        if (seen.contains(eventId)) (seen, false)
-        else (seen + eventId, true)
-      }
+    override def exists(eventId: String): IO[Boolean] =
+      seenRef.get.map(_.contains(eventId))
+
+    override def record(eventId: String): IO[Unit] =
+      seenRef.update(_ + eventId)
 
     def acquiredIds: IO[Set[String]] = seenRef.get
   }
