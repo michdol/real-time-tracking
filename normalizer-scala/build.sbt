@@ -75,5 +75,5 @@ scalacOptions ++= Seq(
   "-Wunused:all"
 )
 
-addCommandAlias("testIt", "it:test")
-addCommandAlias("testAll", ";test;it:test")
+addCommandAlias("testIt", "IntegrationTest / test")
+addCommandAlias("testAll", ";test;IntegrationTest / test")
