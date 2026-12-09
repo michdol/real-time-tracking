@@ -9,8 +9,19 @@ val fs2KafkaVersion = "4.3.0"
 val awsSdkVersion = "2.60.0"
 val testcontainersVersion = "0.44.1"
 
+lazy val IntegrationTest = config("it") extend Test
+
 lazy val root = (project in file("."))
+  .configs(IntegrationTest)
   .settings(
+    inConfig(IntegrationTest)(Defaults.testTasks),
+    // Unit tests skip *IntegrationSuite
+    Test / testOptions += Tests
+      .Filter(name => !name.endsWith("IntegrationSuite")),
+    // Integration tests run ONLY *IntegrationSuite
+    IntegrationTest / testOptions := Seq(
+      Tests.Filter(name => name.endsWith("IntegrationSuite"))
+    ),
     name := "normalizer-scala",
     libraryDependencies ++= Seq(
       // Cats Effect & FS2 Streaming
@@ -63,3 +74,6 @@ scalacOptions ++= Seq(
   "-feature",
   "-Wunused:all"
 )
+
+addCommandAlias("testIt", "it:test")
+addCommandAlias("testAll", ";test;it:test")

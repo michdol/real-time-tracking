@@ -1,0 +1,20 @@
+<configuration>
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{HH:mm:ss.SSS} %-5level %logger{24} - %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <!-- Silence noisy test infrastructure libraries -->
+  <logger name="org.testcontainers" level="WARN" />
+  <logger name="tc" level="WARN" />
+  <logger name="com.github.dockerjava" level="WARN" />
+  <logger name="software.amazon.awssdk" level="WARN" />
+  <logger name="io.netty" level="WARN" />
+  <logger name="org.apache.kafka" level="WARN" />
+
+  <!-- Keep your own code at INFO/DEBUG -->
+  <root level="INFO">
+    <appender-ref ref="STDOUT" />
+  </root>
+</configuration>

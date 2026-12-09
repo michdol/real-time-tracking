@@ -16,7 +16,7 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient
 import software.amazon.awssdk.services.dynamodb.model.*
 
 
-class DynamoIdempotencyStoreSuite
+class DynamoIdempotencyStoreIntegrationSuite
     extends CatsEffectSuite
     with TestContainerForAll {
 

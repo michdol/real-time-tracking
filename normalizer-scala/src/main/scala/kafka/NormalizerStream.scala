@@ -29,15 +29,13 @@ class NormalizerStream(
       case Right(envelopes) => envelopes.traverse_(publishIfNew)
     }
 
-  def pipeline: Pipe[
-    IO,
-    CommittableConsumerRecord[IO, String, String],
-    CommittableOffset[IO]
-  ] =
+  def pipeline[A, B](
+      extractValue: A => String,
+      extractOffset: A => B
+  ): Pipe[IO, A, B] =
     records =>
-      records.evalMap { committable =>
-        val rawValue = committable.record.value
-        processMessage(rawValue).as(committable.offset)
+      records.evalMap { item =>
+        processMessage(extractValue(item)).as(extractOffset(item))
       }
 
   def run(kafkaConfig: KafkaConfig): IO[Unit] =
@@ -45,7 +43,7 @@ class NormalizerStream(
       .stream(NormalizerStream.consumerSettings(kafkaConfig))
       .subscribeTo(kafkaConfig.rawEventsTopic)
       .records
-      .through(pipeline)
+      .through(pipeline(_.record.value, _.offset))
       .through(commitBatchWithin[IO](500, 5.seconds))
       .compile
       .drain
