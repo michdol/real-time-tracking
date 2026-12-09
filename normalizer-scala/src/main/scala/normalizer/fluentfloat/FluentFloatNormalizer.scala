@@ -33,7 +33,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       case FluentFloatEventType.ConfirmBookingAndVehicles =>
         confirmBookingAndVehicles(event)
       case FluentFloatEventType.IssueContainerReleaseOrder =>
-        ???
+        issueContainerReleaseOrder(event)
       case FluentFloatEventType.PickUpEmptyContainer =>
         ???
       case FluentFloatEventType.CollectGoods =>
@@ -175,7 +175,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         dcsaEventType = "shipment"
       )
 
-      vehicleIds <- event.requireVehicleIds("VH booked")
+      vehicleIds <- event.requireRelatedIds("VH booked")
       vehicleEnvelopes <- vehicleIds.traverse { vehicleId =>
         val transport = TransportEvent(
           eventClassifier = EventClassifier.EVENT_CLASSIFIER_EST,
@@ -203,5 +203,36 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         defaultEnvelope
       }
     } yield shipmentEnvelope :: vehicleEnvelopes.toList
+  }
+
+  private def issueContainerReleaseOrder(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event.requireRelationshipId("CRO issued for TD")
+      containerIds <- event.requireRelatedIds("CR released")
+      containerReferences = containerIds.toList.map { containerId =>
+        Reference(
+          referenceType = ReferenceType.REFERENCE_TYPE_EQ,
+          referenceValue = containerId
+        )
+      }
+
+      shipment = ShipmentEvent(
+        eventClassifier = event.parseClassifier,
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_ISSU,
+        documentType = DocumentType.DOCUMENT_TYPE_CRO,
+        documentId = Some(documentId),
+        references = containerReferences
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId,
+        dcsaEventType = "shipment"
+      )
+
+    } yield List(envelope)
   }
 }

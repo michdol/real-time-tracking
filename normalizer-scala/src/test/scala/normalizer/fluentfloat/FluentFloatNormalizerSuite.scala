@@ -28,6 +28,9 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private lazy val confirmBookingJson: String =
     loadFixture("fixtures/fluentfloat/confirm_booking.json")
 
+  private lazy val issueCroJson: String =
+    loadFixture("fixtures/fluentfloat/issue_cro.json")
+
   /** Parses a raw JSON string, replaces a top-level field with a new JSON
     * value, and returns the serialized JSON string.
     *
@@ -252,4 +255,50 @@ class FluentFloatNormalizerSuite extends FunSuite {
     )
   }
 
+  private val baseIssueCroEnvelope = EventEnvelope(
+    eventId = "ff:issue_cro_td1:shipment:td1",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-23T13:22:08.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withShipmentEvent(
+    ShipmentEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_ISSU,
+      documentType = DocumentType.DOCUMENT_TYPE_CRO,
+      documentId = Some("td1"),
+      references = Seq(
+        Reference(ReferenceType.REFERENCE_TYPE_EQ, "cr1"),
+        Reference(ReferenceType.REFERENCE_TYPE_EQ, "cr2"),
+        Reference(ReferenceType.REFERENCE_TYPE_EQ, "cr3"),
+        Reference(ReferenceType.REFERENCE_TYPE_EQ, "cr4"),
+        Reference(ReferenceType.REFERENCE_TYPE_EQ, "cr5")
+      )
+    )
+  )
+
+  test(
+    "normalize[Issue Container Release Order] maps CRO shipment and all 5 container references"
+  ) {
+    val result = normalizer.normalize(issueCroJson)
+    assertEquals(result, Right(List(baseIssueCroEnvelope)))
+  }
+
+  test(
+    "normalize[Issue Container Release Order] no containers - returns MissingField"
+  ) {
+    val onlyTdRel = Json.arr(
+      Json.obj(
+        "objectId" -> Json.fromString("td1"),
+        "qualifier" -> Json.fromString("CRO issued for TD")
+      )
+    )
+    val noContainersJson =
+      withJsonField(issueCroJson, "relationships", onlyTdRel)
+
+    assertEquals(
+      normalizer.normalize(noContainersJson),
+      Left(NormalizationError.MissingField("CR released"))
+    )
+  }
 }

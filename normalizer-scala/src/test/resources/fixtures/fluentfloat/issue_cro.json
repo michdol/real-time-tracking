@@ -1,0 +1,45 @@
+{
+  "type": "Issue Container Release Order",
+  "attributes": [
+    {
+      "name": "Amount of Containers",
+      "value": 5
+    },
+    {
+      "name": "Status",
+      "value": "released"
+    },
+    {
+      "name": "Classifier",
+      "value": "ACTUAL"
+    }
+  ],
+  "relationships": [
+    {
+      "objectId": "td1",
+      "qualifier": "CRO issued for TD"
+    },
+    {
+      "objectId": "cr1",
+      "qualifier": "CR released"
+    },
+    {
+      "objectId": "cr2",
+      "qualifier": "CR released"
+    },
+    {
+      "objectId": "cr3",
+      "qualifier": "CR released"
+    },
+    {
+      "objectId": "cr4",
+      "qualifier": "CR released"
+    },
+    {
+      "objectId": "cr5",
+      "qualifier": "CR released"
+    }
+  ],
+  "id": "issue_cro_td1",
+  "time": "2023-05-23T13:22:08.000Z"
+}

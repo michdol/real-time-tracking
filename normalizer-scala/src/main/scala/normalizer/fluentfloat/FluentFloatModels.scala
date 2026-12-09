@@ -39,7 +39,7 @@ final case class FluentFloatEvent(
       NormalizationError.MissingField(qualifierName)
     )
 
-  def requireVehicleIds(
+  def requireRelatedIds(
       qualifierName: String
   ): Either[NormalizationError, NonEmptyList[String]] =
     NonEmptyList

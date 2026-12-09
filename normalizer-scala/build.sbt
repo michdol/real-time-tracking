@@ -4,8 +4,10 @@ ThisBuild / version := "0.1.0"
 // Confluent repository is required for Kafka Protobuf Schema Registry serializers
 resolvers += "Confluent" at "https://packages.confluent.io/maven/"
 
-val fs2KafkaVersion = "3.6.0"
 val circeVersion = "0.14.10"
+val fs2KafkaVersion = "4.3.0"
+val awsSdkVersion = "2.60.0"
+val testcontainersVersion = "0.44.1"
 
 lazy val root = (project in file("."))
   .settings(
@@ -13,12 +15,14 @@ lazy val root = (project in file("."))
     libraryDependencies ++= Seq(
       // Cats Effect & FS2 Streaming
       "org.typelevel" %% "cats-effect" % "3.5.7",
-      "com.github.fd4s" %% "fs2-kafka" % fs2KafkaVersion,
-      "com.github.fd4s" %% "fs2-kafka-vulcan" % fs2KafkaVersion,
+      "org.typelevel" %% "fs2-kafka" % fs2KafkaVersion,
 
       // Confluent Schema Registry + Protobuf Serializer
       "io.confluent" % "kafka-protobuf-serializer" % "8.4.1",
       "com.thesamet.scalapb" %% "scalapb-runtime" % scalapb.compiler.Version.scalapbVersion % "protobuf",
+
+      // AWS DynamoDB Async Client (Java SDK v2)
+      "software.amazon.awssdk" % "dynamodb" % awsSdkVersion,
 
       // JSON parsing for raw incoming events
       "io.circe" %% "circe-core" % circeVersion,
@@ -29,9 +33,12 @@ lazy val root = (project in file("."))
       "org.typelevel" %% "log4cats-slf4j" % "2.7.0",
       "ch.qos.logback" % "logback-classic" % "1.5.16",
 
-      // Testing (MUnit + Cats Effect integration)
+      // Testing (MUnit + Cats Effect + Testcontainers for LocalStack & Kafka)
       "org.scalameta" %% "munit" % "1.0.4" % Test,
-      "org.typelevel" %% "munit-cats-effect" % "2.0.0" % Test
+      "org.typelevel" %% "munit-cats-effect" % "2.0.0" % Test,
+      "com.dimafeng" %% "testcontainers-scala-munit" % testcontainersVersion % Test,
+      "com.dimafeng" %% "testcontainers-scala-localstack" % testcontainersVersion % Test,
+      "com.dimafeng" %% "testcontainers-scala-kafka" % testcontainersVersion % Test
     ),
 
     // Compile .proto files into Scala 3 case classes
