@@ -1,24 +1,11 @@
 resource "aws_dynamodb_table" "this" {
   name         = "${var.environment}-${var.table_name}"
   billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "PK"
-  range_key    = "SK"
+  hash_key     = "event_id"
 
   attribute {
-    name = "PK"
+    name = "event_id"
     type = "S"
-  }
-
-  attribute {
-    name = "SK"
-    type = "S"
-  }
-
-  global_secondary_index {
-    name            = "GSI1"
-    hash_key        = "SK"
-    range_key       = "PK"
-    projection_type = "KEYS_ONLY"
   }
 
   ttl {

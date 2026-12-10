@@ -13,6 +13,7 @@ lazy val IntegrationTest = config("it") extend Test
 
 lazy val root = (project in file("."))
   .configs(IntegrationTest)
+  .enablePlugins(JavaAppPackaging)
   .settings(
     inConfig(IntegrationTest)(Defaults.testTasks),
     // Unit tests skip *IntegrationSuite
@@ -22,7 +23,7 @@ lazy val root = (project in file("."))
     IntegrationTest / testOptions := Seq(
       Tests.Filter(name => name.endsWith("IntegrationSuite"))
     ),
-    name := "normalizer-scala",
+    name := "normalizer",
     libraryDependencies ++= Seq(
       // Cats Effect & FS2 Streaming
       "org.typelevel" %% "cats-effect" % "3.5.7",
@@ -67,7 +68,11 @@ lazy val root = (project in file("."))
       case PathList("google", "protobuf", _*)   => MergeStrategy.first
       case x => (assembly / assemblyMergeStrategy).value(x)
     },
-    assembly / assemblyJarName := "normalizer.jar"
+    assembly / assemblyJarName := "normalizer.jar",
+
+    // Don't compile docs to speedup local dev env
+    Compile / doc / sources := Seq.empty,
+    Compile / packageDoc / publishArtifact := false
   )
 
 scalacOptions ++= Seq(

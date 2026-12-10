@@ -9,28 +9,37 @@ import fs2.kafka.*
 import normalizer.Normalizer
 import idempotency.IdempotencyStore
 import scala.concurrent.duration.*
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.noop.NoOpLogger
 
 
 class NormalizerStream(
     normalizer: Normalizer,
     idempotencyStore: IdempotencyStore,
-    producer: EventProducer
+    producer: EventProducer,
+    logger: Logger[IO] = NoOpLogger[IO]
 ) {
 
   private def publishIfNew(envelope: EventEnvelope): IO[Unit] =
     for {
       alreadyProcessed <- idempotencyStore.exists(envelope.eventId)
       _ <-
-        if (alreadyProcessed) IO.unit
+        if (alreadyProcessed)
+          logger.info(s"Skipping duplicate eventId=${envelope.eventId}") *>
+            IO.unit
         else
           producer.publishNormalized(envelope) *> idempotencyStore.record(
             envelope.eventId
+          ) *> logger.info(
+            s"Published normalized event eventId=${envelope.eventId}"
           )
     } yield ()
 
   private def processMessage(rawValue: String): IO[Unit] =
     normalizer.normalize(rawValue) match {
-      case Left(error)      => producer.publishDlq(rawValue, error)
+      case Left(error) =>
+        logger.warn(s"Routing invalid message to DLQ: $error") *>
+          producer.publishDlq(rawValue, error)
       case Right(envelopes) => envelopes.traverse_(publishIfNew)
     }
 
@@ -65,4 +74,5 @@ object NormalizerStream {
       .withGroupId(kafkaConfig.group)
       .withAutoOffsetReset(AutoOffsetReset.Earliest)
       .withEnableAutoCommit(false)
+      .withProperties(kafkaConfig.saslProperties)
 }

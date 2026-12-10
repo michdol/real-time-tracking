@@ -1,0 +1,18 @@
+<configuration>
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSZ} %-5level [%thread] %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <!-- Clamp noisy infrastructure libraries to WARN -->
+  <logger name="org.apache.kafka" level="WARN" />
+  <logger name="software.amazon.awssdk" level="WARN" />
+  <logger name="io.netty" level="WARN" />
+  <logger name="io.confluent" level="WARN" />
+
+  <!-- Application logs at INFO -->
+  <root level="INFO">
+    <appender-ref ref="STDOUT" />
+  </root>
+</configuration>

@@ -13,13 +13,14 @@ import software.amazon.awssdk.auth.credentials.{
 }
 import software.amazon.awssdk.regions.Region
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient
-import software.amazon.awssdk.services.dynamodb.model.*
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 
 object Main extends IOApp.Simple {
   override def run: IO[Unit] =
     for {
       config <- AppConfig.load
+      logger <- Slf4jLogger.create[IO]
 
       resources =
         for {
@@ -34,9 +35,10 @@ object Main extends IOApp.Simple {
           config.dynamodb.ttlSeconds
         )
         val normalizer = new FluentFloatNormalizer()
-        val stream = new NormalizerStream(normalizer, store, producer)
+        val stream = new NormalizerStream(normalizer, store, producer, logger)
 
-        stream.run(config.kafka)
+        logger.info("Resources ready, running stream") *>
+          stream.run(config.kafka)
       }
     } yield ()
 

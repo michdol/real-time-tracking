@@ -1,21 +1,15 @@
-FROM sbtscala/scala-sbt:eclipse-temurin-21.0.5_11_1.10.7_3.6.3 AS builder
-
-WORKDIR /app
-
-COPY build.sbt ./
-COPY project ./project
-RUN sbt update
-
-COPY src ./src
-RUN sbt "set assembly / test := {}" assembly
-
 FROM eclipse-temurin:21-jre-alpine
 
 WORKDIR /app
 
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+# bash is needed by sbt-native-packager's generated launcher script in /app/bin/
+RUN apk add --no-cache bash && \
+    addgroup -S appgroup && adduser -S appuser -G appgroup
+
+COPY --chown=appuser:appgroup normalizer/target/universal/stage /app
+
 USER appuser
 
-COPY --from=builder /app/target/scala-3.6.3/normalizer.jar /app/normalizer.jar
+ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
 
-ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/normalizer.jar"]
+ENTRYPOINT ["/app/bin/normalizer"]

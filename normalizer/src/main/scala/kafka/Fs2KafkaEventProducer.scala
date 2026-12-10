@@ -6,19 +6,32 @@ import dcsa.tracking.v1.event.*
 import fs2.kafka.*
 import java.nio.charset.StandardCharsets
 import normalizer.NormalizationError
+import io.confluent.kafka.schemaregistry.client.{
+  CachedSchemaRegistryClient,
+  SchemaRegistryClient
+}
+import io.confluent.kafka.schemaregistry.protobuf.ProtobufSchema
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 
 
 class Fs2KafkaEventProducer(
     producer: KafkaProducer[IO, String, Array[Byte]],
     normalizedEventsTopic: String,
-    dlqTopic: String
+    dlqTopic: String,
+    schemaId: Option[Int]
 ) extends EventProducer {
   override def publishNormalized(envelope: EventEnvelope): IO[Unit] =
     val key = partitionKey(envelope)
+    val value = schemaId match {
+      case Some(id) =>
+        Fs2KafkaEventProducer.encodeWithSchemaId(id, envelope)
+      case None => envelope.toByteArray
+    }
     val record = ProducerRecord(
       topic = normalizedEventsTopic,
       key = key,
-      value = envelope.toByteArray
+      value = value
     )
 
     producer.produce(ProducerRecords.one(record)).flatten.void
@@ -68,13 +81,52 @@ object Fs2KafkaEventProducer {
       .withBootstrapServers(config.bootstrapServers)
       .withAcks(Acks.All)
       .withEnableIdempotence(true)
+      .withProperties(config.saslProperties)
 
-    KafkaProducer.resource(settings).map { producer =>
-      new Fs2KafkaEventProducer(
-        producer = producer,
-        normalizedEventsTopic = config.normalizedEventsTopic,
-        dlqTopic = config.rawDlqTopic
+    for {
+      schemaId <- Resource.eval(
+        config.schemaRegistryUrl match {
+          case Some(url) =>
+            registerSchema(url, config.normalizedEventsTopic).map(Some(_))
+          case None => IO.pure(None)
+        }
       )
+      producer <- KafkaProducer.resource(settings)
+    } yield new Fs2KafkaEventProducer(
+      producer = producer,
+      normalizedEventsTopic = config.normalizedEventsTopic,
+      dlqTopic = config.rawDlqTopic,
+      schemaId = schemaId
+    )
+  }
+
+  private def registerSchema(
+      schemaRegistryUrl: String,
+      topic: String
+  ): IO[Int] =
+    IO.blocking {
+      val client: SchemaRegistryClient =
+        new CachedSchemaRegistryClient(schemaRegistryUrl, 100)
+      val subject = s"$topic-value"
+      val schema = new ProtobufSchema(EventEnvelope.javaDescriptor)
+      client.register(subject, schema)
     }
+
+  private def encodeWithSchemaId(
+      schemaId: Int,
+      envelope: EventEnvelope
+  ): Array[Byte] = {
+    val payload = envelope.toByteArray
+    val out = new ByteArrayOutputStream(6 + payload.length)
+    // Magic byte (0x00)
+    out.write(0)
+    // 4-byte Schema ID
+    out.write(ByteBuffer.allocate(4).putInt(schemaId).array())
+    // Message index array: single byte 0x00 for top-level message
+    out.write(0)
+    // Raw ScalaPB Protobuf bytes
+    out.write(payload)
+
+    out.toByteArray
   }
 }

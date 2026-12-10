@@ -131,7 +131,8 @@ class EndToEndPipelineIntegrationSuite
         saslPassword = "",
         rawEventsTopic = rawTopic,
         rawDlqTopic = dlqTopic,
-        normalizedEventsTopic = normalizedTopic
+        normalizedEventsTopic = normalizedTopic,
+        schemaRegistryUrl = None
       )
 
       val validFanoutJson =
