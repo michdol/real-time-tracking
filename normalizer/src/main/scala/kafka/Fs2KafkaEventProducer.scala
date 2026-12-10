@@ -59,16 +59,21 @@ class Fs2KafkaEventProducer(
 
   override def publishDlq(
       rawPayload: String,
-      error: NormalizationError
+      error: NormalizationError,
+      key: String
   ): IO[Unit] =
+    val safePayload =
+      Option(rawPayload).getOrElse("[debug] likely problem with payload")
+    val safeKey = Option(key).getOrElse("[debug] likely problem with key")
     val dlqHeaders = Headers(
       Header("error-type", error.getClass.getSimpleName),
-      Header("error-message", error.toString)
+      Header("error-message", error.message),
+      Header("message-key", safeKey)
     )
     val record = ProducerRecord(
       topic = dlqTopic,
       key = "",
-      value = rawPayload.getBytes(StandardCharsets.UTF_8)
+      value = safePayload.getBytes(StandardCharsets.UTF_8)
     ).withHeaders(dlqHeaders)
 
     producer.produce(ProducerRecords.one(record)).flatten.void

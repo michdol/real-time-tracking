@@ -10,7 +10,7 @@ import fs2.kafka.*
 import idempotency.DynamoIdempotencyStore
 import kafka.{Fs2KafkaEventProducer, NormalizerStream}
 import munit.CatsEffectSuite
-import normalizer.fluentfloat.FluentFloatNormalizer
+import normalizer.NormalizerRouter
 import org.apache.kafka.clients.admin.NewTopic
 import org.testcontainers.containers.localstack.LocalStackContainer.Service
 import org.testcontainers.utility.DockerImageName
@@ -119,7 +119,7 @@ class EndToEndPipelineIntegrationSuite
       }
 
   test(
-    "end-to-end pipeline normalizes fan-out events, suppresses duplicates via DynamoDB, and routes invalid JSON to DLQ"
+    "end-to-end pipeline normalizes fan-out events, suppresses duplicates via DynamoDB, and routes invalid JSON, key-less messages and messages with not supported providers to DLQ"
   ) {
     withContainers { case kafka and localstack =>
       val bootstrapServers = kafka.bootstrapServers
@@ -140,7 +140,7 @@ class EndToEndPipelineIntegrationSuite
       val invalidJson = "{not-valid-json"
 
       val rawProducerResource = KafkaProducer.resource(
-        ProducerSettings[IO, String, String]
+        ProducerSettings[IO, Option[String], String]
           .withBootstrapServers(bootstrapServers)
       )
 
@@ -153,8 +153,8 @@ class EndToEndPipelineIntegrationSuite
       resources.use { case (dynamoClient, producer, rawProducer) =>
         val store =
           new DynamoIdempotencyStore(dynamoClient, tableName, ttlSeconds)
-        val normalizer = new FluentFloatNormalizer()
-        val stream = new NormalizerStream(normalizer, store, producer)
+        val router = NormalizerRouter.buildRouter()
+        val stream = new NormalizerStream(router, store, producer)
 
         for {
           _ <- ensureTable(dynamoClient)
@@ -162,32 +162,60 @@ class EndToEndPipelineIntegrationSuite
 
           _ <- stream.run(kafkaConfig).background.use { _ =>
             for {
-              // 1. Publish valid fan-out event (3 envelopes)
+              // Publish valid fan-out event (3 envelopes)
               _ <- rawProducer
                 .produce(
                   ProducerRecords.one(
-                    ProducerRecord(rawTopic, "k1", validFanoutJson)
+                    ProducerRecord(
+                      rawTopic,
+                      Some("FluentFloat"),
+                      validFanoutJson
+                    )
                   )
                 )
                 .flatten
-              // 2. Publish exact same event again (should be suppressed by DynamoDB)
+              // Publish exact same event again (should be suppressed by DynamoDB)
               _ <- rawProducer
                 .produce(
                   ProducerRecords.one(
-                    ProducerRecord(rawTopic, "k1", validFanoutJson)
+                    ProducerRecord(
+                      rawTopic,
+                      Some("FluentFloat"),
+                      validFanoutJson
+                    )
                   )
                 )
                 .flatten
-              // 3. Publish malformed JSON (should route to DLQ)
+              // Publish malformed JSON (should route to DLQ)
               _ <- rawProducer
                 .produce(
                   ProducerRecords.one(
-                    ProducerRecord(rawTopic, "k2", invalidJson)
+                    ProducerRecord(rawTopic, Some("FluentFloat"), invalidJson)
+                  )
+                )
+                .flatten
+              // Publish valid json for not supported provider
+              _ <- rawProducer
+                .produce(
+                  ProducerRecords.one(
+                    ProducerRecord(
+                      rawTopic,
+                      Some("NotSupported"),
+                      validFanoutJson
+                    )
+                  )
+                )
+                .flatten
+              // Publish valid json without required key
+              _ <- rawProducer
+                .produce(
+                  ProducerRecords.one(
+                    ProducerRecord(rawTopic, None, validFanoutJson)
                   )
                 )
                 .flatten
 
-              // 4. Consume normalized Protobuf envelopes from output topic
+              // Consume normalized Protobuf envelopes from output topic
               normalizedRecords <- KafkaConsumer
                 .stream(
                   ConsumerSettings[IO, String, Array[Byte]]
@@ -200,9 +228,16 @@ class EndToEndPipelineIntegrationSuite
                 .take(3)
                 .compile
                 .toList
-                .timeout(20.seconds)
+                .timeoutTo(
+                  20.seconds,
+                  IO.raiseError(
+                    new AssertionError(
+                      s"Timed out waiting for 3 records on '$normalizedTopic'"
+                    )
+                  )
+                )
 
-              // 5. Verify no 4th duplicate message arrives on output topic
+              // Verify no 4th duplicate message arrives on output topic
               extraRecord <- KafkaConsumer
                 .stream(
                   ConsumerSettings[IO, String, Array[Byte]]
@@ -218,7 +253,7 @@ class EndToEndPipelineIntegrationSuite
                 .last
                 .timeoutTo(2.seconds, IO.pure(None))
 
-              // 6. Consume DLQ message
+              // Consume DLQ message
               dlqRecords <- KafkaConsumer
                 .stream(
                   ConsumerSettings[IO, String, String]
@@ -228,10 +263,17 @@ class EndToEndPipelineIntegrationSuite
                 )
                 .subscribeTo(dlqTopic)
                 .records
-                .take(1)
+                .take(3)
                 .compile
                 .toList
-                .timeout(15.seconds)
+                .timeoutTo(
+                  15.seconds,
+                  IO.raiseError(
+                    new AssertionError(
+                      s"Timed out waiting for 3 records on '$dlqTopic'"
+                    )
+                  )
+                )
             } yield {
               val envelopes = normalizedRecords
                 .map(r => EventEnvelope.parseFrom(r.record.value))
@@ -245,9 +287,31 @@ class EndToEndPipelineIntegrationSuite
                 )
               )
               assertEquals(extraRecord, None)
-
-              assertEquals(dlqRecords.size, 1)
-              assertEquals(dlqRecords.head.record.value, invalidJson)
+              assertEquals(dlqRecords.size, 3)
+              val firstDlq = dlqRecords(0).record
+              val secondDlq = dlqRecords(1).record
+              val thirdDlq = dlqRecords(2).record
+              assertEquals(firstDlq.value, invalidJson)
+              assertEquals(
+                firstDlq.headers("message-key").map(_.as[String]),
+                Some("FluentFloat")
+              )
+              assertEquals(
+                firstDlq.headers("error-type").map(_.as[String]),
+                Some("InvalidJson")
+              )
+              assertEquals(
+                secondDlq.headers("message-key").map(_.as[String]),
+                Some("NotSupported")
+              )
+              assertEquals(
+                secondDlq.headers("error-type").map(_.as[String]),
+                Some("UnsupportedSource")
+              )
+              assertEquals(
+                thirdDlq.headers("error-type").map(_.as[String]),
+                Some("MissingProviderKey")
+              )
             }
           }
         } yield ()

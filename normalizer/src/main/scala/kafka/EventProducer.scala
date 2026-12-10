@@ -29,8 +29,14 @@ trait EventProducer {
     *   original raw JSON string consumed from the input topic
     * @param error
     *   domain error explaining why normalization failed
+    * @param key
+    *   key of the processed message
     * @return
     *   an `IO` that completes once the DLQ record is acknowledged by the broker
     */
-  def publishDlq(rawPayload: String, error: NormalizationError): IO[Unit]
+  def publishDlq(
+      rawPayload: String,
+      error: NormalizationError,
+      key: String
+  ): IO[Unit]
 }
