@@ -5,7 +5,6 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /uvx /bin/
 WORKDIR /edge
 
 COPY edge/pyproject.toml edge/uv.lock /edge/
-COPY dcsa_codes /dcsa_codes
 COPY event_schemas /event_schemas
 
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
@@ -19,7 +18,6 @@ FROM python:3.13-slim
 WORKDIR /edge
 
 COPY --from=build /edge /edge
-COPY --from=build /dcsa_codes /dcsa_codes
 COPY --from=build /event_schemas /event_schemas
 
 ENV PATH="/edge/.venv/bin:$PATH"

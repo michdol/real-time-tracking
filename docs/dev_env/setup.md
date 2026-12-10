@@ -91,13 +91,13 @@ Your Kubernetes pods connect to host Docker services via `k8s/base/external-infr
    * **Edge API (via k3d Traefik Ingress):** `http://localhost`
 4. **Hot-Reloading:**
    * Editing files in `edge/src/` or `normalizer/src/` syncs directly into the running pod and restarts the Python process in `<1s` without rebuilding the Docker image.
-   * Editing `pyproject.toml`, `uv.lock`, `event_schemas/`, or `dcsa_codes/` triggers a full Docker image rebuild automatically.
+   * Editing `pyproject.toml`, `uv.lock`, `event_schemas/` triggers a full Docker image rebuild automatically.
 
 ---
 
 ## 5. Common Gotchas & Quick Fixes
 
-* **Added or updated a local package (`event_schemas` / `dcsa_codes`)?**
+* **Added or updated a local package (`event_schemas`)?**
   Because Dockerfiles run `uv sync --frozen`, you **must** update the lockfile in the service folder first or Docker will ignore the change:
   ```bash
   cd edge && uv lock && cd ..

@@ -59,3 +59,20 @@ Also attached localstack-aws to k3d-rtt network
 https://docs.k3s.io/quick-start
 
 `curl -sfL https://get.k3s.io | sh -`
+
+# example curl raw event
+
+```
+curl -X POST http://localhost:8000/event   -H "Authorization: Bearer rtt_a948c11c_AFEKCZj0RmjvllWO4GuZbvlhyMwxrArrA03wjAOTH8M"   -H "Content-Type: application/json"   -d '{
+    "type": "Register Customer Order",
+    "attributes": [
+      {"name": "Amount of Goods", "value": 1300},
+      {"name": "Classifier", "value": "ACTUAL"}
+    ],
+    "relationships": [
+      {"objectId": "co2", "qualifier": "registered CO"}
+    ],
+    "id": "reg_co2",
+    "time": "2023-05-22T18:33:30.000Z"
+  }'
+```

@@ -255,11 +255,6 @@ wheels = [
 ]
 
 [[package]]
-name = "dcsa-codes"
-version = "0.1.0"
-source = { editable = "../dcsa_codes" }
-
-[[package]]
 name = "detect-installer"
 version = "0.2.1"
 source = { registry = "https://pypi.org/simple" }
@@ -284,7 +279,6 @@ source = { editable = "." }
 dependencies = [
     { name = "boto3" },
     { name = "confluent-kafka" },
-    { name = "dcsa-codes" },
     { name = "event-schemas" },
     { name = "fastapi", extra = ["standard"] },
     { name = "pydantic-settings" },
@@ -301,7 +295,6 @@ dev = [
 requires-dist = [
     { name = "boto3", specifier = ">=1.44.15" },
     { name = "confluent-kafka", specifier = ">=2.16.2" },
-    { name = "dcsa-codes", editable = "../dcsa_codes" },
     { name = "event-schemas", editable = "../event_schemas" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.0" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },

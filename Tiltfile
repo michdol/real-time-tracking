@@ -14,7 +14,7 @@ docker_build_with_restart(
     context='.',
     dockerfile='edge/Dockerfile',
     entrypoint=['fastapi', 'run', './src/edge/main.py', '--port', '8000', '--host', '0.0.0.0'],
-    only=['./edge', './event_schemas/', './dcsa_codes/'],
+    only=['./edge', './event_schemas/'],
     live_update=[
         fall_back_on(['edge/pyproject.toml', 'edge/uv.lock', 'protos']),
         sync('./edge/src', '/edge/src'),
