@@ -1,29 +1,21 @@
-FROM python:3.13-slim AS build
+FROM sbtscala/scala-sbt:eclipse-temurin-21.0.5_11_1.10.7_3.6.3 AS builder
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /uvx /bin/
+WORKDIR /app
 
-WORKDIR /normalizer
+COPY build.sbt ./
+COPY project ./project
+RUN sbt update
 
-COPY normalizer/pyproject.toml normalizer/uv.lock /normalizer/
-COPY dcsa_codes /dcsa_codes
-COPY event_schemas /event_schemas
+COPY src ./src
+RUN sbt "set assembly / test := {}" assembly
 
-RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
+FROM eclipse-temurin:21-jre-alpine
 
-COPY normalizer/src /normalizer/src
+WORKDIR /app
 
-RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+USER appuser
 
-FROM python:3.13-slim
+COPY --from=builder /app/target/scala-3.6.3/normalizer.jar /app/normalizer.jar
 
-WORKDIR /normalizer
-
-COPY --from=build /normalizer /normalizer
-COPY --from=build /dcsa_codes /dcsa_codes
-COPY --from=build /event_schemas /event_schemas
-
-ENV PATH="/normalizer/.venv/bin:$PATH"
-
-CMD ["python", "-u", "src/normalizer/main.py"]
-
-# ENTRYPOINT ["tail", "-f", "/dev/null"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/normalizer.jar"]
