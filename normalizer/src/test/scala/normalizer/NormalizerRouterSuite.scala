@@ -17,12 +17,21 @@ class NormalizerRouterSuite extends FunSuite {
 
   test("getNormalizer returns correct normalizer") {
     assertEquals(router.getNormalizer("stub"), Right(stubNormalizer))
+    assertEquals(router.getNormalizer("STUB"), Right(stubNormalizer))
+    assertEquals(router.getNormalizer(" STUB "), Right(stubNormalizer))
   }
 
   test("getNormalizer invalid provider - UnsupportedSource") {
     assertEquals(
       router.getNormalizer("invalid"),
       Left(NormalizationError.UnsupportedSource("invalid"))
+    )
+  }
+
+  test("getNormalizer missing provider - MissingProviderKey") {
+    assertEquals(
+      router.getNormalizer(""),
+      Left(NormalizationError.MissingProviderKey())
     )
   }
 }

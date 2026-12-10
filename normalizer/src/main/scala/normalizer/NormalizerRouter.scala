@@ -35,5 +35,4 @@ object NormalizerRouter {
         "FluentFloat" -> FluentFloatNormalizer()
       )
     )
-
 }
