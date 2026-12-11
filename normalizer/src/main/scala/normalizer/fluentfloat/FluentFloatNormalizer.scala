@@ -104,13 +104,13 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         updateEstimatedArrival(event)
       // 17. arrive_at_destination.json -> "Arrive at Destination"
       case FluentFloatEventType.ArriveAtDestination =>
-        ???
+        arriveAtDestination(event)
       // 18. issue_arrival_notice.json -> "Issue Arrival Notice"
       case FluentFloatEventType.IssueArrivalNotice =>
-        ???
+        issueArrivalNotice(event)
       // 19. unload_from_vehicle.json -> "Unload from Vehicle"
       case FluentFloatEventType.UnloadFromVehicle =>
-        ???
+        unloadFromVehicle(event)
       // 20. clear_import_customs_issue_delivery_order.json -> "Clear Import Customs & Issue Delivery Order"
       case FluentFloatEventType.ClearImportCustomsAndIssueDeliveryOrder =>
         ???
@@ -627,6 +627,97 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         payload = EventEnvelope.Payload.TransportEvent(transport),
         entityId = transportCallId,
         eventTimeOverride = Some(updatedArrival)
+      )
+    } yield List(envelope)
+  }
+
+  private def arriveAtDestination(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      transportCallId <- event.requireRelationshipId("VH arrived")
+      documentId <- event.requireRelationshipId("TD on arrived VH")
+      arrivalTime <- event.arrival
+
+      transportCall = Some(
+        TransportCall(
+          transportCallId = transportCallId,
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_VESSEL
+        )
+      )
+
+      transport = TransportEvent(
+        eventClassifier = event.parseClassifier,
+        transportEventType = TransportEventType.TRANSPORT_EVENT_TYPE_ARRI,
+        transportCall = transportCall,
+        documentReferences = Seq(
+          DocumentReference(
+            documentType = DocumentType.DOCUMENT_TYPE_TRD,
+            documentValue = documentId
+          )
+        )
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.TransportEvent(transport),
+        entityId = transportCallId,
+        eventTimeOverride = Some(arrivalTime)
+      )
+    } yield List(envelope)
+  }
+
+  private def issueArrivalNotice(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event.requireRelationshipId("ARN issued for TD")
+      orderId <- event.requireRelationshipId("ARN issued for CO")
+
+      shipment = ShipmentEvent(
+        eventClassifier = event.parseClassifier,
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_ISSU,
+        documentType = DocumentType.DOCUMENT_TYPE_ARN,
+        documentId = Some(documentId),
+        references = Seq(
+          Reference(ReferenceType.REFERENCE_TYPE_PO, orderId)
+        )
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId
+      )
+    } yield List(envelope)
+  }
+
+  private def unloadFromVehicle(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      equipmentReference <- event.requireRelationshipId("CR unloaded from VH")
+      transportCallId <- event.requireRelationshipId("VH unloaded CR")
+
+      transportCall = Some(
+        TransportCall(
+          transportCallId = transportCallId,
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_VESSEL
+        )
+      )
+
+      equipment = EquipmentEvent(
+        eventClassifier = event.parseClassifier,
+        equipmentEventType = EquipmentEventType.EQUIPMENT_EVENT_TYPE_DISC,
+        emptyIndicator = EmptyIndicator.EMPTY_INDICATOR_LADEN,
+        equipmentReference = equipmentReference,
+        transportCall = transportCall
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.EquipmentEvent(equipment),
+        entityId = equipmentReference
       )
     } yield List(envelope)
   }

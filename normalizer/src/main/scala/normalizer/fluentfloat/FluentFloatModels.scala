@@ -79,6 +79,9 @@ final case class FluentFloatEvent(
   def estimatedArrival: Either[NormalizationError, Timestamp] =
     timestampAttribute("Estimated Arrival Date")
 
+  def arrival: Either[NormalizationError, Timestamp] =
+    timestampAttribute("Arrival Date")
+
   def toFluentFloatEventType: Either[NormalizationError, FluentFloatEventType] =
     FluentFloatEventType.fromString(`type`)
 }

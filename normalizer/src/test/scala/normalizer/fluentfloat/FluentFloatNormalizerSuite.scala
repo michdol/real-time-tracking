@@ -67,6 +67,15 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private lazy val updateEstimatedArrivalJson: String =
     loadFixture("fixtures/fluentfloat/update_estimated_arrival.json")
 
+  private lazy val arriveAtDestinationJson: String =
+    loadFixture("fixtures/fluentfloat/arrive_at_destination.json")
+
+  private lazy val issueArrivalNoticeJson: String =
+    loadFixture("fixtures/fluentfloat/issue_arrival_notice.json")
+
+  private lazy val unloadFromVehicleJson: String =
+    loadFixture("fixtures/fluentfloat/unload_from_vehicle.json")
+
   /** Parses a raw JSON string, replaces a top-level field with a new JSON
     * value, and returns the serialized JSON string.
     *
@@ -798,6 +807,124 @@ class FluentFloatNormalizerSuite extends FunSuite {
     val noRelationships =
       withJsonField(updateEstimatedArrivalJson, "relationships", Json.arr())
     val expected = Left(NormalizationError.MissingField("VH ETA updated"))
+    val result = normalizer.normalize(noRelationships)
+
+    assertEquals(result, expected)
+  }
+
+  private val baseArriveAtDestinationEnvelope = EventEnvelope(
+    eventId = "ff:arrive_vh1:transport:vh1",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-06-14T06:30:00.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withTransportEvent(
+    TransportEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      transportEventType = TransportEventType.TRANSPORT_EVENT_TYPE_ARRI,
+      transportCall = Some(
+        TransportCall(
+          transportCallId = "vh1",
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_VESSEL
+        )
+      ),
+      documentReferences = Seq(
+        DocumentReference(DocumentType.DOCUMENT_TYPE_TRD, "td1")
+      )
+    )
+  )
+
+  test(
+    "normalize[Arrive at Destination] correctly normalizes"
+  ) {
+    val expected = Right(List(baseArriveAtDestinationEnvelope))
+    val result = normalizer.normalize(arriveAtDestinationJson)
+    assertEquals(result, expected)
+  }
+
+  test(
+    "normalize[Arrive at Destination] missing vessel relationship - MissingField returned"
+  ) {
+    val noRelationships =
+      withJsonField(arriveAtDestinationJson, "relationships", Json.arr())
+    val expected = Left(NormalizationError.MissingField("VH arrived"))
+    val result = normalizer.normalize(noRelationships)
+
+    assertEquals(result, expected)
+  }
+
+  private val baseIssueArrivalNoticeEnvelope = EventEnvelope(
+    eventId = "ff:issu_arn_td1:shipment:td1",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-06-14T08:15:00.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withShipmentEvent(
+    ShipmentEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_ISSU,
+      documentType = DocumentType.DOCUMENT_TYPE_ARN,
+      documentId = Some("td1"),
+      references = Seq(
+        Reference(ReferenceType.REFERENCE_TYPE_PO, "co2")
+      )
+    )
+  )
+
+  test(
+    "normalize[Issue Arrival Notice] correctly normalizes"
+  ) {
+    val expected = Right(List(baseIssueArrivalNoticeEnvelope))
+    val result = normalizer.normalize(issueArrivalNoticeJson)
+    assertEquals(result, expected)
+  }
+
+  test(
+    "normalize[Issue Arrival Notice] missing transport document relationship - MissingField returned"
+  ) {
+    val noRelationships =
+      withJsonField(issueArrivalNoticeJson, "relationships", Json.arr())
+    val expected = Left(NormalizationError.MissingField("ARN issued for TD"))
+    val result = normalizer.normalize(noRelationships)
+
+    assertEquals(result, expected)
+  }
+
+  private val baseUnloadFromVehicleEnvelope = EventEnvelope(
+    eventId = "ff:unload_cr2_vh1:equipment:cr2",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-06-14T11:15:00.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withEquipmentEvent(
+    EquipmentEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      equipmentEventType = EquipmentEventType.EQUIPMENT_EVENT_TYPE_DISC,
+      emptyIndicator = EmptyIndicator.EMPTY_INDICATOR_LADEN,
+      equipmentReference = "cr2",
+      transportCall = Some(
+        TransportCall(
+          transportCallId = "vh1",
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_VESSEL
+        )
+      )
+    )
+  )
+
+  test(
+    "normalize[Unload from Vehicle] correctly normalizes"
+  ) {
+    val expected = Right(List(baseUnloadFromVehicleEnvelope))
+    val result = normalizer.normalize(unloadFromVehicleJson)
+    assertEquals(result, expected)
+  }
+
+  test(
+    "normalize[Unload from Vehicle] missing container relationship - MissingField returned"
+  ) {
+    val noRelationships =
+      withJsonField(unloadFromVehicleJson, "relationships", Json.arr())
+    val expected = Left(NormalizationError.MissingField("CR unloaded from VH"))
     val result = normalizer.normalize(noRelationships)
 
     assertEquals(result, expected)
