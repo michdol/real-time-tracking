@@ -113,22 +113,22 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         unloadFromVehicle(event)
       // 20. clear_import_customs_issue_delivery_order.json -> "Clear Import Customs & Issue Delivery Order"
       case FluentFloatEventType.ClearImportCustomsAndIssueDeliveryOrder =>
-        ???
+        clearImportCustomsAndIssueDeliveryOrder(event)
       // 21. depart_terminal_for_delivery.json -> "Depart Terminal for Delivery"
       case FluentFloatEventType.DepartTerminalForDelivery =>
-        ???
+        departTerminalForDelivery(event)
       // 22. unload_goods.json -> "Unload Goods"
       case FluentFloatEventType.UnloadGoods =>
-        ???
+        unloadGoods(event)
       // 23. return_empty_container.json -> "Return Empty Container"
       case FluentFloatEventType.ReturnEmptyContainer =>
-        ???
+        returnEmptyContainer(event)
       // 24. surrender_transport_document.json -> "Surrender Transport Document"
       case FluentFloatEventType.SurrenderTransportDocument =>
-        ???
+        surrenderTransportDocument(event)
       // 25. close_customer_order.json -> "Close Customer Order"
       case FluentFloatEventType.CloseCustomerOrder =>
-        ???
+        closeCustomerOrder(event)
     }
 
   private def defaultEventEnvelope(
@@ -718,6 +718,163 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         event = event,
         payload = EventEnvelope.Payload.EquipmentEvent(equipment),
         entityId = equipmentReference
+      )
+    } yield List(envelope)
+  }
+
+  private def clearImportCustomsAndIssueDeliveryOrder(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event.requireRelationshipId("DEO issued for TD")
+      equipmentId <- event.requireRelationshipId("CR import released")
+
+      shipment = ShipmentEvent(
+        eventClassifier = event.parseClassifier,
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_RELS,
+        documentType = DocumentType.DOCUMENT_TYPE_DEO,
+        documentId = Some(documentId),
+        references = Seq(
+          Reference(ReferenceType.REFERENCE_TYPE_EQ, equipmentId)
+        )
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId
+      )
+    } yield List(envelope)
+  }
+
+  private def departTerminalForDelivery(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      equipmentReference <- event.requireRelationshipId("CR gate-out full")
+      transportCallId <- event.requireRelationshipId("TR delivering CR")
+
+      transportCall = Some(
+        TransportCall(
+          transportCallId = transportCallId,
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_TRUCK
+        )
+      )
+
+      equipment = EquipmentEvent(
+        eventClassifier = event.parseClassifier,
+        equipmentEventType = EquipmentEventType.EQUIPMENT_EVENT_TYPE_GTOT,
+        emptyIndicator = EmptyIndicator.EMPTY_INDICATOR_LADEN,
+        equipmentReference = equipmentReference,
+        transportCall = transportCall
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.EquipmentEvent(equipment),
+        entityId = equipmentReference
+      )
+    } yield List(envelope)
+  }
+
+  private def unloadGoods(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      equipmentReference <- event.requireRelationshipId("CR stripped of HU")
+
+      equipment = EquipmentEvent(
+        eventClassifier = event.parseClassifier,
+        equipmentEventType = EquipmentEventType.EQUIPMENT_EVENT_TYPE_STRP,
+        emptyIndicator = EmptyIndicator.EMPTY_INDICATOR_EMPTY,
+        equipmentReference = equipmentReference,
+        transportCall = None
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.EquipmentEvent(equipment),
+        entityId = equipmentReference
+      )
+    } yield List(envelope)
+  }
+
+  private def returnEmptyContainer(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      equipmentReference <- event.requireRelationshipId("CR returned empty")
+      transportCallId <- event.requireRelationshipId("TR returning CR")
+
+      transportCall = Some(
+        TransportCall(
+          transportCallId = transportCallId,
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_TRUCK
+        )
+      )
+
+      equipment = EquipmentEvent(
+        eventClassifier = event.parseClassifier,
+        equipmentEventType = EquipmentEventType.EQUIPMENT_EVENT_TYPE_GTIN,
+        emptyIndicator = EmptyIndicator.EMPTY_INDICATOR_EMPTY,
+        equipmentReference = equipmentReference,
+        transportCall = transportCall
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.EquipmentEvent(equipment),
+        entityId = equipmentReference
+      )
+    } yield List(envelope)
+  }
+
+  private def surrenderTransportDocument(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event.requireRelationshipId("TRD surrendered")
+      orderId <- event.requireRelationshipId("TRD surrendered for CO")
+
+      shipment = ShipmentEvent(
+        eventClassifier = event.parseClassifier,
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_SURR,
+        documentType = DocumentType.DOCUMENT_TYPE_TRD,
+        documentId = Some(documentId),
+        references = Seq(
+          Reference(ReferenceType.REFERENCE_TYPE_PO, orderId)
+        )
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId
+      )
+    } yield List(envelope)
+  }
+
+  private def closeCustomerOrder(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event.requireRelationshipId("completed TD")
+      orderId <- event.requireRelationshipId("closed CO")
+
+      shipment = ShipmentEvent(
+        eventClassifier = event.parseClassifier,
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_CMPL,
+        documentType = DocumentType.DOCUMENT_TYPE_TRD,
+        documentId = Some(documentId),
+        references = Seq(
+          Reference(ReferenceType.REFERENCE_TYPE_PO, orderId)
+        )
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId
       )
     } yield List(envelope)
   }
