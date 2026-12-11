@@ -51,6 +51,7 @@ class Fs2KafkaEventProducer(
       case EventEnvelope.Payload.TransportEvent(transport) =>
         transport.documentReferences.headOption
           .map(_.documentValue)
+          .orElse(transport.references.headOption.map(_.referenceValue))
           .getOrElse(envelope.eventId)
 
       case EventEnvelope.Payload.Empty =>
