@@ -81,7 +81,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         driveToTerminal(event)
       // 8. weigh_container_submit_vgm.json -> "Weigh Container & Submit VGM"
       case FluentFloatEventType.WeighContainerAndSubmitVGM =>
-        ???
+        weighContainerAndSubmitVgm(event)
       // 9. gate_in_full_at_terminal.json -> "Gate In Full at Terminal"
       case FluentFloatEventType.GateInFullAtTerminal =>
         ???
@@ -374,6 +374,32 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         payload = EventEnvelope.Payload.TransportEvent(transport),
         entityId = transportCallId,
         dcsaEventType = DCSA_EVENT_TYPE_TRANSPORT
+      )
+    } yield List(envelope)
+  }
+
+  private def weighContainerAndSubmitVgm(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event.requireRelationshipId("VGM submitted for TD")
+      equipmentId <- event.requireRelationshipId("VGM submitted for CR")
+
+      shipment = ShipmentEvent(
+        eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_SUBM,
+        documentType = DocumentType.DOCUMENT_TYPE_VGM,
+        documentId = Some(documentId),
+        references = Seq(
+          Reference(ReferenceType.REFERENCE_TYPE_EQ, equipmentId)
+        )
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId,
+        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
       )
     } yield List(envelope)
   }

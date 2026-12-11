@@ -40,6 +40,9 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private lazy val driveToTerminalJson: String =
     loadFixture("fixtures/fluentfloat/drive_to_terminal.json")
 
+  private lazy val weighContainerSubmitVgmJson: String =
+    loadFixture("fixtures/fluentfloat/weigh_container_submit_vgm.json")
+
   /** Parses a raw JSON string, replaces a top-level field with a new JSON
     * value, and returns the serialized JSON string.
     *
@@ -422,6 +425,43 @@ class FluentFloatNormalizerSuite extends FunSuite {
     val noRelationships =
       withJsonField(driveToTerminalJson, "relationships", Json.arr())
     val expected = Left(NormalizationError.MissingField("TR driving CR"))
+    val result = normalizer.normalize(noRelationships)
+
+    assertEquals(result, expected)
+  }
+
+  private val baseWeighContainerSubmitVgmEnvelope = EventEnvelope(
+    eventId = "ff:vgm_cr2:shipment:td1",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-25T08:41:35.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withShipmentEvent(
+    ShipmentEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_SUBM,
+      documentType = DocumentType.DOCUMENT_TYPE_VGM,
+      documentId = Some("td1"),
+      references = Seq(
+        Reference(ReferenceType.REFERENCE_TYPE_EQ, "cr2")
+      )
+    )
+  )
+
+  test(
+    "normalize[Weigh Container & Submit VGM] correctly normalizes"
+  ) {
+    val expected = Right(List(baseWeighContainerSubmitVgmEnvelope))
+    val result = normalizer.normalize(weighContainerSubmitVgmJson)
+    assertEquals(result, expected)
+  }
+
+  test(
+    "normalize[Weigh Container & Submit VGM] missing transport document relationship - MissingField returned"
+  ) {
+    val noRelationships =
+      withJsonField(weighContainerSubmitVgmJson, "relationships", Json.arr())
+    val expected = Left(NormalizationError.MissingField("VGM submitted for TD"))
     val result = normalizer.normalize(noRelationships)
 
     assertEquals(result, expected)
