@@ -75,7 +75,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         pickEmptyContainer(event)
       // 6. collect_goods.json -> "Collect Goods"
       case FluentFloatEventType.CollectGoods =>
-        ???
+        collectGoods(event)
       // 7. drive_to_terminal.json -> "Drive to Terminal"
       case FluentFloatEventType.DriveToTerminal =>
         ???
@@ -312,6 +312,29 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         emptyIndicator = EmptyIndicator.EMPTY_INDICATOR_EMPTY,
         equipmentReference = equipmentReference,
         transportCall = transportCall
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.EquipmentEvent(equipment),
+        entityId = equipmentReference,
+        dcsaEventType = DCSA_EVENT_TYPE_EQUIPMENT
+      )
+    } yield List(envelope)
+  }
+
+  private def collectGoods(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      equipmentReference <- event.requireRelationshipId("CR loaded with HU")
+
+      equipment = EquipmentEvent(
+        eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+        equipmentEventType = EquipmentEventType.EQUIPMENT_EVENT_TYPE_STUF,
+        emptyIndicator = EmptyIndicator.EMPTY_INDICATOR_LADEN,
+        equipmentReference = equipmentReference,
+        transportCall = None
       )
 
       envelope <- defaultEventEnvelope(

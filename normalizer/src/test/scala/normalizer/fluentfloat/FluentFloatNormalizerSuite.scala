@@ -34,6 +34,9 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private lazy val pickEmptyContainerJson: String =
     loadFixture("fixtures/fluentfloat/pick_empty_container.json")
 
+  private lazy val collectGoodsJson: String =
+    loadFixture("fixtures/fluentfloat/collect_goods.json")
+
   /** Parses a raw JSON string, replaces a top-level field with a new JSON
     * value, and returns the serialized JSON string.
     *
@@ -340,6 +343,41 @@ class FluentFloatNormalizerSuite extends FunSuite {
     val noRelationships =
       withJsonField(pickEmptyContainerJson, "relationships", Json.arr())
     val expected = Left(NormalizationError.MissingField("CR picked"))
+    val result = normalizer.normalize(noRelationships)
+
+    assertEquals(result, expected)
+  }
+
+  private val baseCollectGoodsEnvelope = EventEnvelope(
+    eventId = "ff:collect_cr2:equipment:cr2",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-25T08:00:26.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withEquipmentEvent(
+    EquipmentEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      equipmentEventType = EquipmentEventType.EQUIPMENT_EVENT_TYPE_STUF,
+      emptyIndicator = EmptyIndicator.EMPTY_INDICATOR_LADEN,
+      equipmentReference = "cr2",
+      transportCall = None
+    )
+  )
+
+  test(
+    "normalize[Collect Goods] correctly normalizes"
+  ) {
+    val expected = Right(List(baseCollectGoodsEnvelope))
+    val result = normalizer.normalize(collectGoodsJson)
+    assertEquals(result, expected)
+  }
+
+  test(
+    "normalize[Collect Goods] missing container relationship - MissingField returned"
+  ) {
+    val noRelationships =
+      withJsonField(collectGoodsJson, "relationships", Json.arr())
+    val expected = Left(NormalizationError.MissingField("CR loaded with HU"))
     val result = normalizer.normalize(noRelationships)
 
     assertEquals(result, expected)
