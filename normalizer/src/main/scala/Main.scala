@@ -37,8 +37,14 @@ object Main extends IOApp.Simple {
         val router = NormalizerRouter.buildRouter()
         val stream = new NormalizerStream(router, store, producer, logger)
 
-        logger.info("Resources ready, running stream") *>
-          stream.run(config.kafka)
+        logger.info(
+          s"Starting normalizer service: bootstrap=${config.kafka.bootstrapServers} rawTopic=${config.kafka.rawEventsTopic} normalizedTopic=${config.kafka.normalizedEventsTopic} dlqTopic=${config.kafka.rawDlqTopic} dynamoTable=${config.dynamodb.tableName} region=${config.dynamodb.region}"
+        ) *>
+          stream
+            .run(config.kafka)
+            .guarantee(
+              logger.info("Normalizer stream shutting")
+            )
       }
     } yield ()
 

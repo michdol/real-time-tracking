@@ -242,6 +242,7 @@ async def run_batch(
     )
     print("HTTP status codes:", stats["http"])
     print("Requests by scenario:", stats["scenarios"])
+    print(f"Final stats:\n{stats}")
 
 
 def main():

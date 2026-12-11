@@ -37,6 +37,9 @@ trait EventProducer {
   def publishDlq(
       rawPayload: String,
       error: NormalizationError,
-      key: String
+      key: String,
+      sourceTopic: String,
+      sourcePartition: Int,
+      sourceOffset: Long
   ): IO[Unit]
 }

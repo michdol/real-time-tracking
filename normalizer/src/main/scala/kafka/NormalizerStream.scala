@@ -30,37 +30,45 @@ class NormalizerStream(
         else
           producer.publishNormalized(envelope) *> idempotencyStore.record(
             envelope.eventId
-          ) *> logger.info(
-            s"Published normalized event eventId=${envelope.eventId}"
           )
     } yield ()
 
   private def processMessage(
-      provider: Option[String],
-      rawValue: String
+      record: ConsumerRecord[Option[String], String]
   ): IO[Unit] =
-    provider match {
+    record.key match {
       case None =>
         val error = NormalizationError.MissingProviderKey()
-        logger.warn(s"Routing keyless message to DLQ: $error") *>
-          producer.publishDlq(rawValue, error, "Provider Key is missing")
+        producer.publishDlq(
+          record.value,
+          error,
+          "Provider Key is missing",
+          record.topic,
+          record.partition,
+          record.offset
+        )
       case Some(p) =>
-        router.route(p, rawValue) match {
+        router.route(p, record.value) match {
           case Left(error) =>
-            logger.warn(s"Routing invalid message to DLQ: $error") *>
-              producer.publishDlq(rawValue, error, p)
+            producer.publishDlq(
+              record.value,
+              error,
+              p,
+              record.topic,
+              record.partition,
+              record.offset
+            )
           case Right(envelopes) => envelopes.traverse_(publishIfNew)
         }
     }
 
   def pipeline[A, B](
-      extractKey: A => Option[String],
-      extractValue: A => String,
+      extractRecord: A => ConsumerRecord[Option[String], String],
       extractOffset: A => B
   ): Pipe[IO, A, B] =
     records =>
       records.evalMap { item =>
-        processMessage(extractKey(item), extractValue(item)).as(
+        processMessage(extractRecord(item)).as(
           extractOffset(item)
         )
       }
@@ -70,7 +78,7 @@ class NormalizerStream(
       .stream(NormalizerStream.consumerSettings(kafkaConfig))
       .subscribeTo(kafkaConfig.rawEventsTopic)
       .records
-      .through(pipeline(_.record.key, _.record.value, _.offset))
+      .through(pipeline(_.record, _.offset))
       .through(commitBatchWithin[IO](500, 5.seconds))
       .compile
       .drain

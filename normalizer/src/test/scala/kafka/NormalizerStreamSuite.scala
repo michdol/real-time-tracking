@@ -3,6 +3,7 @@ package kafka
 import cats.effect.{IO, Ref}
 import dcsa.tracking.v1.event.EventEnvelope
 import fs2.Stream
+import fs2.kafka.ConsumerRecord
 import idempotency.IdempotencyStore
 import munit.CatsEffectSuite
 import normalizer.{NormalizationError, Normalizer, NormalizerRouter}
@@ -10,11 +11,30 @@ import normalizer.{NormalizationError, Normalizer, NormalizerRouter}
 
 class NormalizerStreamSuite extends CatsEffectSuite {
 
-  private final case class TestRecord(
+  private final case class DlqEntry(
+      rawPayload: String,
+      error: NormalizationError,
+      key: String,
+      sourceTopic: String,
+      sourcePartition: Int,
+      sourceOffset: Long
+  )
+
+
+  private def testRecord(
       key: Option[String],
       value: String,
-      offset: Long
-  )
+      offset: Long,
+      topic: String = "raw-events",
+      partition: Int = 0
+  ): ConsumerRecord[Option[String], String] =
+    ConsumerRecord(
+      topic = topic,
+      partition = partition,
+      offset = offset,
+      key = key,
+      value = value
+    )
 
 
   private class FakeIdempotencyStore(seenRef: Ref[IO, Set[String]])
@@ -38,7 +58,7 @@ class NormalizerStreamSuite extends CatsEffectSuite {
 
   private class FakeEventProducer(
       normalizedRef: Ref[IO, List[EventEnvelope]],
-      dlqRef: Ref[IO, List[(String, NormalizationError, String)]]
+      dlqRef: Ref[IO, List[DlqEntry]]
   ) extends EventProducer {
 
     override def publishNormalized(envelope: EventEnvelope): IO[Unit] =
@@ -47,13 +67,24 @@ class NormalizerStreamSuite extends CatsEffectSuite {
     override def publishDlq(
         rawPayload: String,
         error: NormalizationError,
-        key: String
+        key: String,
+        sourceTopic: String,
+        sourcePartition: Int,
+        sourceOffset: Long
     ): IO[Unit] =
-      dlqRef.update(_ :+ (rawPayload, error, key))
+      dlqRef.update(
+        _ :+ DlqEntry(
+          rawPayload = rawPayload,
+          error = error,
+          key = key,
+          sourceTopic = sourceTopic,
+          sourcePartition = sourcePartition,
+          sourceOffset = sourceOffset
+        )
+      )
 
     def publishedNormalized: IO[List[EventEnvelope]] = normalizedRef.get
-    def publishedDlq: IO[List[(String, NormalizationError, String)]] =
-      dlqRef.get
+    def publishedDlq: IO[List[DlqEntry]] = dlqRef.get
   }
 
 
@@ -61,7 +92,7 @@ class NormalizerStreamSuite extends CatsEffectSuite {
     def create: IO[FakeEventProducer] =
       for {
         normRef <- Ref.of[IO, List[EventEnvelope]](Nil)
-        dlqRef <- Ref.of[IO, List[(String, NormalizationError, String)]](Nil)
+        dlqRef <- Ref.of[IO, List[DlqEntry]](Nil)
       } yield new FakeEventProducer(normRef, dlqRef)
   }
 
@@ -91,8 +122,8 @@ class NormalizerStreamSuite extends CatsEffectSuite {
       stream = new NormalizerStream(router, store, producer)
 
       offsets <- Stream
-        .emit(TestRecord(Some(stubProvider), "fanout-valid", offset = 0L))
-        .through(stream.pipeline(_.key, _.value, _.offset))
+        .emit(testRecord(Some(stubProvider), "fanout-valid", offset = 0L))
+        .through(stream.pipeline(identity, _.offset))
         .compile
         .toList
       published <- producer.publishedNormalized
@@ -115,13 +146,13 @@ class NormalizerStreamSuite extends CatsEffectSuite {
       stream = new NormalizerStream(router, store, producer)
 
       records = List(
-        TestRecord(Some(stubProvider), "single-valid", offset = 0L),
-        TestRecord(Some(stubProvider), "single-valid", offset = 1L)
+        testRecord(Some(stubProvider), "single-valid", offset = 0L),
+        testRecord(Some(stubProvider), "single-valid", offset = 1L)
       )
 
       offsets <- Stream
         .emits(records)
-        .through(stream.pipeline(_.key, _.value, _.offset))
+        .through(stream.pipeline(identity, _.offset))
         .compile
         .toList
       published <- producer.publishedNormalized
@@ -142,8 +173,8 @@ class NormalizerStreamSuite extends CatsEffectSuite {
       stream = new NormalizerStream(router, store, producer)
 
       offsets <- Stream
-        .emit(TestRecord(Some(stubProvider), "fanout-valid", offset = 10L))
-        .through(stream.pipeline(_.key, _.value, _.offset))
+        .emit(testRecord(Some(stubProvider), "fanout-valid", offset = 10L))
+        .through(stream.pipeline(identity, _.offset))
         .compile
         .toList
       published <- producer.publishedNormalized
@@ -156,7 +187,7 @@ class NormalizerStreamSuite extends CatsEffectSuite {
   }
 
   test(
-    "DLQ routing sends invalid payloads to DLQ without touching idempotency store or halting stream"
+    "DLQ routing sends invalid payloads with source coordinates without halting stream"
   ) {
     for {
       store <- FakeIdempotencyStore.create()
@@ -164,13 +195,23 @@ class NormalizerStreamSuite extends CatsEffectSuite {
       stream = new NormalizerStream(router, store, producer)
 
       records = List(
-        TestRecord(Some(stubProvider), "invalid-json", offset = 0L),
-        TestRecord(Some(stubProvider), "single-valid", offset = 1L)
+        testRecord(
+          Some(stubProvider),
+          "invalid-json",
+          offset = 0L,
+          partition = 2
+        ),
+        testRecord(
+          Some(stubProvider),
+          "single-valid",
+          offset = 1L,
+          partition = 2
+        )
       )
 
       offsets <- Stream
         .emits(records)
-        .through(stream.pipeline(_.key, _.value, _.offset))
+        .through(stream.pipeline(identity, _.offset))
         .compile
         .toList
       published <- producer.publishedNormalized
@@ -180,16 +221,53 @@ class NormalizerStreamSuite extends CatsEffectSuite {
       assertEquals(
         dlq,
         List(
-          (
-            "invalid-json",
-            NormalizationError.InvalidJson("parse error"),
-            stubProvider
+          DlqEntry(
+            rawPayload = "invalid-json",
+            error = NormalizationError.InvalidJson("parse error"),
+            key = stubProvider,
+            sourceTopic = "raw-events",
+            sourcePartition = 2,
+            sourceOffset = 0L
           )
         )
       )
       assertEquals(published, List(env1))
       assertEquals(acquired, Set("evt-1"))
       assertEquals(offsets, List(0L, 1L))
+    }
+  }
+
+  test(
+    "missing or unsupported provider keys route to DLQ with source coordinates"
+  ) {
+    for {
+      store <- FakeIdempotencyStore.create()
+      producer <- FakeEventProducer.create
+      stream = new NormalizerStream(router, store, producer)
+
+      records = List(
+        testRecord(None, "single-valid", offset = 5L),
+        testRecord(Some("unknown-carrier"), "single-valid", offset = 6L)
+      )
+
+      offsets <- Stream
+        .emits(records)
+        .through(stream.pipeline(identity, _.offset))
+        .compile
+        .toList
+      published <- producer.publishedNormalized
+      dlq <- producer.publishedDlq
+      acquired <- store.acquiredIds
+    } yield {
+      assertEquals(published, Nil)
+      assertEquals(acquired, Set.empty)
+      assertEquals(offsets, List(5L, 6L))
+      assertEquals(dlq.size, 2)
+      assertEquals(dlq(0).error, NormalizationError.MissingProviderKey())
+      assertEquals(dlq(0).key, "Provider Key is missing")
+      assertEquals(dlq(0).sourceOffset, 5L)
+      assertEquals(dlq(1).key, "unknown-carrier")
+      assertEquals(dlq(1).sourceOffset, 6L)
     }
   }
 }
