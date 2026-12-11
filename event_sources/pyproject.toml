@@ -1,8 +1,10 @@
 [project]
 name = "event-sources"
 version = "0.1.0"
-description = "Scripts that post and print tracking events"
-requires-python = ">=3.13"
+description = "Multi-ship FluentFloat traffic and chaos simulator for the Edge API"
 
-[tool.uv]
-package = false
+requires-python = ">=3.11"
+
+dependencies = [
+	"httpx>=0.28.1",
+]

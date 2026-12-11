@@ -1,639 +1,285 @@
-"""Send happy-path container voyages to the Edge app.
-
-Each scenario is one container on one booking: empty pickup, gate in full,
-load, depart, arrive, discharge, gate out full, empty return. Carriers rotate
-through Maersk, Hapag-Lloyd, MSC, CMA CGM, and ONE. Events stay in DCSA Track
-and Trace shape. The request body is one event. Carrier and scenario id are headers.
-
-Settings come from event_sources/.env. Flags override those values.
-"""
-
 import argparse
+import asyncio
+import copy
 import json
-import os
-import threading
+import random
+import signal
 import time
-import urllib.error
-import urllib.request
 import uuid
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import httpx
 
-ISO_EQUIPMENT_CODE = "45G1"
-SCENARIO_NAME = "happy_path_direct_voyage"
-ENV_PATH = Path(__file__).with_name(".env")
+EDGE_URL = "http://localhost:8000/event"
+EVENTS_FILE = Path("events.json")
 
-_LETTER_VALUES = {
-    "A": 10,
-    "B": 12,
-    "C": 13,
-    "D": 14,
-    "E": 15,
-    "F": 16,
-    "G": 17,
-    "H": 18,
-    "I": 19,
-    "J": 20,
-    "K": 21,
-    "L": 23,
-    "M": 24,
-    "N": 25,
-    "O": 26,
-    "P": 27,
-    "Q": 28,
-    "R": 29,
-    "S": 30,
-    "T": 31,
-    "U": 32,
-    "V": 34,
-    "W": 35,
-    "X": 36,
-    "Y": 37,
-    "Z": 38,
-}
+# Weighted mix for real-world traffic (~60% happy path, ~40% edge cases/chaos)
+SCENARIO_WEIGHTS: list[tuple[str, int]] = [
+    ("happy_path", 60),
+    ("duplicates", 10),
+    ("missing_events", 8),
+    ("out_of_order", 7),
+    ("eta_churn", 6),
+    ("poison_pill_batch", 3),
+    ("broken_payload", 3),
+    ("race_duplicate", 3),
+]
 
 
-@dataclass(frozen=True)
-class Carrier:
-    slug: str
-    owner_code: str
-    booking_prefix: str
-    bl_prefix: str
-    service_code: str
-    vessel_name: str
-    vessel_imo: str
+def load_templates(path: Path) -> list[dict]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data["events"] if isinstance(data, dict) else data
 
 
-@dataclass(frozen=True)
-class Place:
-    unlocode: str
-    name: str
-    tz: timezone
-    terminal_code: str
-    depot_code: str
+def pick_scenario() -> str:
+    names, weights = zip(*SCENARIO_WEIGHTS)
+    return random.choices(names, weights=weights, k=1)[0]
 
 
-@dataclass(frozen=True)
-class Lane:
-    origin: Place
-    destination: Place
-    transit: timedelta
+def make_ship_events(templates: list[dict], ship_num: int) -> list[dict]:
+    tag = f"s{ship_num}_{uuid.uuid4().hex[:6]}"
+    base_time = datetime.now(timezone.utc) - timedelta(hours=25)
+    events = []
+    for idx, tpl in enumerate(templates):
+        evt = copy.deepcopy(tpl)
+        evt["id"] = f"{evt['id']}_{tag}"
+        evt["time"] = (base_time + timedelta(hours=idx)).strftime(
+            "%Y-%m-%dT%H:%M:%S.000Z"
+        )
+        for rel in evt.get("relationships", []):
+            rel["objectId"] = f"{rel['objectId']}_{tag}"
+        events.append(evt)
+    return events
 
 
-CARRIERS = (
-    Carrier("maersk", "MSKU", "MAEU", "MAEU", "AE1", "MADRID MAERSK", "9778791"),
-    Carrier(
-        "hapag-lloyd", "HLCU", "HLCU", "HLCUBC", "FE2", "BERLIN EXPRESS", "9540118"
-    ),
-    Carrier("msc", "MSCU", "MEDU", "MEDU", "LION", "MSC OSCAR", "9703291"),
-    Carrier("cma-cgm", "CMAU", "CMDU", "CMDU", "FAL1", "CMA CGM MARCO POLO", "9454436"),
-    Carrier("one", "ONEU", "ONEY", "ONEY", "FE3", "ONE CRANE", "9741401"),
-)
-
-PLUS_8 = timezone(timedelta(hours=8))
-PLUS_2 = timezone(timedelta(hours=2))
-
-LANES = (
-    Lane(
-        Place("CNSHA", "Shanghai", PLUS_8, "CNSHAYS4", "CNSHADEP"),
-        Place("NLRTM", "Rotterdam", PLUS_2, "NLRTMAPM", "NLRTMDEP"),
-        timedelta(days=32),
-    ),
-    Lane(
-        Place("CNNGB", "Ningbo", PLUS_8, "CNNGBCTN", "CNNGBDEP"),
-        Place("DEHAM", "Hamburg", PLUS_2, "DEHAMCTA", "DEHAMDEP"),
-        timedelta(days=30),
-    ),
-    Lane(
-        Place("SGSIN", "Singapore", PLUS_8, "SGSINPSA", "SGSINDEP"),
-        Place("BEANR", "Antwerp", PLUS_2, "BEANRPSA", "BEANRDEP"),
-        timedelta(days=28),
-    ),
-)
-
-
-def load_env(path: Path) -> None:
-    if not path.exists():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#") or "=" not in stripped:
-            continue
-        key, value = stripped.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip())
-
-
-def container_number(owner: str, serial: str) -> str:
-    body = f"{owner}{serial}"
-    total = sum(
-        (_LETTER_VALUES[char] if char.isalpha() else int(char)) * (2**index)
-        for index, char in enumerate(body)
-    )
-    check = total % 11
-    if check == 10:
-        check = 0
-    return f"{body}{check}"
-
-
-def _event_id(scenario_id: str, name: str) -> str:
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"rtt:{scenario_id}:{name}"))
-
-
-def _stamp(local: datetime, reported_after: timedelta) -> tuple[str, str]:
-    created = local.astimezone(timezone.utc) + reported_after
-    return (
-        local.isoformat(timespec="seconds"),
-        created.strftime("%Y-%m-%dT%H:%M:%SZ"),
-    )
-
-
-def _documents(booking: str, bill_of_lading: str) -> list[dict[str, str]]:
-    return [
-        {"documentReferenceType": "BKG", "documentReferenceValue": booking},
-        {"documentReferenceType": "TRD", "documentReferenceValue": bill_of_lading},
-    ]
-
-
-def _location(place: Place) -> dict[str, str]:
-    return {"UNLocationCode": place.unlocode, "locationName": place.name}
-
-
-def _transport_call(
-    call_id: str,
-    place: Place,
-    facility_code: str,
-    facility_type: str,
-    mode: str,
-    carrier: Carrier,
-    voyage: str,
-    vessel: bool,
-) -> dict:
-    call = {
-        "transportCallID": call_id,
-        "carrierServiceCode": carrier.service_code,
-        "modeOfTransport": mode,
-        "UNLocationCode": place.unlocode,
-        "facilityCode": facility_code,
-        "facilityTypeCode": facility_type,
-        "location": _location(place),
-    }
-    if vessel:
-        call["exportVoyageNumber"] = voyage
-        call["importVoyageNumber"] = voyage
-        call["vessel"] = {
-            "vesselIMONumber": carrier.vessel_imo,
-            "vesselName": carrier.vessel_name,
-        }
-    return call
-
-
-def _equipment(
-    scenario_id: str,
-    name: str,
-    happened: datetime,
-    reported_after: timedelta,
-    event_code: str,
-    empty_indicator: str,
-    container: str,
-    documents: list[dict[str, str]],
-    transport_call: dict,
-) -> dict:
-    event_time, created_time = _stamp(happened, reported_after)
-    return {
-        "eventID": _event_id(scenario_id, name),
-        "eventType": "EQUIPMENT",
-        "eventClassifierCode": "ACT",
-        "eventDateTime": event_time,
-        "eventCreatedDateTime": created_time,
-        "equipmentEventTypeCode": event_code,
-        "equipmentReference": container,
-        "ISOEquipmentCode": ISO_EQUIPMENT_CODE,
-        "emptyIndicatorCode": empty_indicator,
-        "eventLocation": transport_call["location"],
-        "transportCall": transport_call,
-        "documentReferences": documents,
-    }
-
-
-def _transport(
-    scenario_id: str,
-    name: str,
-    happened: datetime,
-    reported_after: timedelta,
-    event_code: str,
-    container: str,
-    documents: list[dict[str, str]],
-    transport_call: dict,
-) -> dict:
-    event_time, created_time = _stamp(happened, reported_after)
-    return {
-        "eventID": _event_id(scenario_id, name),
-        "eventType": "TRANSPORT",
-        "eventClassifierCode": "ACT",
-        "eventDateTime": event_time,
-        "eventCreatedDateTime": created_time,
-        "transportEventTypeCode": event_code,
-        "equipmentReference": container,
-        "eventLocation": transport_call["location"],
-        "transportCall": transport_call,
-        "documentReferences": documents,
-    }
-
-
-def happy_path(index: int) -> dict:
-    carrier = CARRIERS[index % len(CARRIERS)]
-    lane = LANES[index % len(LANES)]
-    scenario_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"rtt:{SCENARIO_NAME}:{index}"))
-    number = index + 1
-    serial = f"{number % 1_000_000:06d}"
-    container = container_number(carrier.owner_code, serial)
-    booking = f"{carrier.booking_prefix}{number:08d}"
-    bill_of_lading = f"{carrier.bl_prefix}{number:09d}"
-    voyage = f"{600 + (index % 50)}W"
-    documents = _documents(booking, bill_of_lading)
-    call = f"tc-{index}"
-
-    origin_depot = _transport_call(
-        f"{call}-origin-depot",
-        lane.origin,
-        lane.origin.depot_code,
-        "DEPO",
-        "TRUCK",
-        carrier,
-        voyage,
-        vessel=False,
-    )
-    origin_terminal = _transport_call(
-        f"{call}-origin-terminal",
-        lane.origin,
-        lane.origin.terminal_code,
-        "POTE",
-        "TRUCK",
-        carrier,
-        voyage,
-        vessel=False,
-    )
-    origin_vessel = _transport_call(
-        f"{call}-origin-vessel",
-        lane.origin,
-        lane.origin.terminal_code,
-        "POTE",
-        "VESSEL",
-        carrier,
-        voyage,
-        vessel=True,
-    )
-    destination_vessel = _transport_call(
-        f"{call}-destination-vessel",
-        lane.destination,
-        lane.destination.terminal_code,
-        "POTE",
-        "VESSEL",
-        carrier,
-        voyage,
-        vessel=True,
-    )
-    destination_terminal = _transport_call(
-        f"{call}-destination-terminal",
-        lane.destination,
-        lane.destination.terminal_code,
-        "POTE",
-        "TRUCK",
-        carrier,
-        voyage,
-        vessel=False,
-    )
-    destination_depot = _transport_call(
-        f"{call}-destination-depot",
-        lane.destination,
-        lane.destination.depot_code,
-        "DEPO",
-        "TRUCK",
-        carrier,
-        voyage,
-        vessel=False,
-    )
-
-    pickup = datetime(2026, 4, 2, 9, 0, tzinfo=lane.origin.tz) + timedelta(
-        days=index % 45
-    )
-    gate_in = pickup + timedelta(days=2, hours=6)
-    loaded = pickup + timedelta(days=4)
-    departed = pickup + timedelta(days=4, hours=10)
-    arrived = (departed + lane.transit).astimezone(lane.destination.tz)
-    discharged = arrived + timedelta(hours=8)
-    gate_out = arrived + timedelta(days=2)
-    empty_return = arrived + timedelta(days=6)
-
-    events = [
-        _equipment(
-            scenario_id,
-            "empty-pickup",
-            pickup,
-            timedelta(minutes=20),
-            "GTOT",
-            "EMPTY",
-            container,
-            documents,
-            origin_depot,
-        ),
-        _equipment(
-            scenario_id,
-            "gate-in-full",
-            gate_in,
-            timedelta(minutes=30),
-            "GTIN",
-            "LADEN",
-            container,
-            documents,
-            origin_terminal,
-        ),
-        _equipment(
-            scenario_id,
-            "loaded",
-            loaded,
-            timedelta(minutes=25),
-            "LOAD",
-            "LADEN",
-            container,
-            documents,
-            origin_vessel,
-        ),
-        _transport(
-            scenario_id,
-            "departed-origin",
-            departed,
-            timedelta(minutes=30),
-            "DEPA",
-            container,
-            documents,
-            origin_vessel,
-        ),
-        _transport(
-            scenario_id,
-            "arrived-destination",
-            arrived,
-            timedelta(minutes=40),
-            "ARRI",
-            container,
-            documents,
-            destination_vessel,
-        ),
-        _equipment(
-            scenario_id,
-            "discharged",
-            discharged,
-            timedelta(minutes=35),
-            "DISC",
-            "LADEN",
-            container,
-            documents,
-            destination_vessel,
-        ),
-        _equipment(
-            scenario_id,
-            "gate-out-full",
-            gate_out,
-            timedelta(minutes=25),
-            "GTOT",
-            "LADEN",
-            container,
-            documents,
-            destination_terminal,
-        ),
-        _equipment(
-            scenario_id,
-            "empty-returned",
-            empty_return,
-            timedelta(minutes=45),
-            "GTIN",
-            "EMPTY",
-            container,
-            documents,
-            destination_depot,
-        ),
-    ]
-    return {
-        "scenario": SCENARIO_NAME,
-        "scenarioId": scenario_id,
-        "carrier": carrier.slug,
-        "container": container,
-        "booking": booking,
-        "events": events,
-    }
-
-
-class RateLimiter:
-    def __init__(self, per_second: float) -> None:
-        self.interval = 1.0 / per_second if per_second > 0 else 0.0
-        self._lock = threading.Lock()
-        self._next_at = 0.0
-
-    def wait(self) -> None:
-        if self.interval <= 0:
-            return
-        with self._lock:
-            now = time.perf_counter()
-            slot = max(now, self._next_at)
-            self._next_at = slot + self.interval
-            delay = slot - now
-        if delay > 0:
-            time.sleep(delay)
-
-
-def event_body(event: dict) -> bytes:
-    return json.dumps(event).encode()
-
-
-def post_event(
-    url: str,
-    scenario: dict,
-    event: dict,
-    limiter: RateLimiter,
-    api_key: str,
-    invalid: bool,
-) -> tuple[bool, str]:
-    limiter.wait()
-    body = event_body(event)
-    token = "invalid" if invalid else api_key
-    request = urllib.request.Request(
-        url,
-        data=body,
-        headers={
-            "Content-Type": "application/json",
-            "X-Carrier": scenario["carrier"],
-            "X-Scenario": scenario["scenario"],
-            "X-Scenario-Id": scenario["scenarioId"],
-            "Authorization": f"Bearer {token}",
-        },
-        method="POST",
-    )
+async def post_raw(client: httpx.AsyncClient, body: str, stats: dict, label: str):
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
-            ok = 200 <= response.status < 300
-            return ok, "" if ok else f"HTTP {response.status}"
-    except urllib.error.HTTPError as exc:
-        return False, f"HTTP {exc.code}"
-    except urllib.error.URLError as exc:
-        return False, str(exc.reason)
+        resp = await client.post(
+            EDGE_URL, content=body, headers={"Content-Type": "application/json"}
+        )
+        stats["http"][resp.status_code] = stats["http"].get(resp.status_code, 0) + 1
+        stats["scenarios"][label] = stats["scenarios"].get(label, 0) + 1
+    except Exception as exc:
+        stats["errors"] += 1
+        if stats["errors"] <= 10:
+            print(f"[{label}] Network error: {exc}")
 
 
-def send_scenario(
-    url: str,
-    scenario: dict,
-    limiter: RateLimiter,
-    api_key: str,
-    invalid_every: int,
-    scenario_index: int,
-) -> tuple[int, int, str]:
-    success = 0
-    failed = 0
-    sample_error = ""
-    for event_index, event in enumerate(scenario["events"]):
-        sequence = scenario_index * 8 + event_index
-        invalid = invalid_every > 0 and sequence % invalid_every == 0
-        ok, error = post_event(url, scenario, event, limiter, api_key, invalid)
-        if ok:
-            success += 1
-        else:
-            failed += 1
-            if not sample_error:
-                sample_error = error
-    return success, failed, sample_error
+async def post_batch(
+    client: httpx.AsyncClient, events: list[dict], stats: dict, label: str
+):
+    await post_raw(client, json.dumps({"events": events}), stats, label)
 
 
-def run_load(
-    url: str,
-    count: int,
-    concurrency: int,
-    rate: float,
-    api_key: str,
-    invalid_every: int,
-) -> None:
-    limiter = RateLimiter(rate)
-    stats = {"success": 0, "failed": 0, "scenarios": 0}
-    sample_error = ""
-    lock = threading.Lock()
-    started = time.perf_counter()
-    report_every = max(1, count // 10)
+async def run_ship(
+    client: httpx.AsyncClient,
+    templates: list[dict],
+    ship_num: int,
+    scenario: str,
+    stats: dict,
+    delay_sec: float,
+    stop_event: asyncio.Event,
+):
+    events = make_ship_events(templates, ship_num)
+
+    if scenario == "happy_path":
+        for evt in events:
+            if stop_event.is_set():
+                return
+            await post_batch(client, [evt], stats, scenario)
+            if delay_sec > 0:
+                await asyncio.sleep(delay_sec * random.uniform(0.5, 1.5))
+
+    elif scenario == "duplicates":
+        for batch in (events[:12], events[6:18], events[18:]):
+            if stop_event.is_set():
+                return
+            await post_batch(client, batch, stats, scenario)
+            if delay_sec > 0:
+                await asyncio.sleep(delay_sec)
+
+    elif scenario == "missing_events":
+        partial = [e for e in events if random.random() < 0.6][:12]
+        for evt in partial:
+            if stop_event.is_set():
+                return
+            await post_batch(client, [evt], stats, scenario)
+            if delay_sec > 0:
+                await asyncio.sleep(delay_sec)
+
+    elif scenario == "out_of_order":
+        for evt in random.sample(events, len(events)):
+            if stop_event.is_set():
+                return
+            await post_batch(client, [evt], stats, scenario)
+            if delay_sec > 0:
+                await asyncio.sleep(delay_sec)
+
+    elif scenario == "eta_churn":
+        eta_tpl = events[min(15, len(events) - 1)]
+        for rev in range(10):
+            if stop_event.is_set():
+                return
+            evt = copy.deepcopy(eta_tpl)
+            evt["id"] = f"{evt['id']}_rev{rev}"
+            await post_batch(client, [evt], stats, scenario)
+
+    elif scenario == "poison_pill_batch":
+        bad_evt = copy.deepcopy(events[0])
+        bad_evt["time"] = "NOT-A-VALID-TIMESTAMP"
+        await post_batch(
+            client, [events[0], events[1], bad_evt, events[2]], stats, scenario
+        )
+
+    elif scenario == "broken_payload":
+        await post_raw(client, '{"events": [BROKEN_JSON', stats, scenario)
+        unknown_evt = copy.deepcopy(events[0])
+        unknown_evt["type"] = "Unknown Alien Event"
+        await post_batch(client, [unknown_evt], stats, scenario)
+
+    elif scenario == "race_duplicate":
+        target = events[0]
+        await asyncio.gather(
+            *(post_batch(client, [target], stats, scenario) for _ in range(10))
+        )
+
+
+async def reporter(stats: dict, stop_event: asyncio.Event, interval: float = 5.0):
+    """Prints live throughput and error counters every few seconds."""
+    last_reqs = 0
+    last_time = time.perf_counter()
+    while not stop_event.is_set():
+        await asyncio.sleep(interval)
+        now = time.perf_counter()
+        total_reqs = sum(stats["http"].values())
+        rps = (total_reqs - last_reqs) / (now - last_time)
+        last_reqs, last_time = total_reqs, now
+        print(
+            f"[LIVE] {rps:6.1f} req/s | ships_done={stats['ships_completed']} "
+            f"| http={stats['http']} | net_errors={stats['errors']}"
+        )
+
+
+async def run_real_world(templates: list[dict], concurrency: int, delay_sec: float):
+    stop_event = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, stop_event.set)
+
+    stats = {"http": {}, "scenarios": {}, "errors": 0, "ships_completed": 0}
+    ship_counter = 0
+    limits = httpx.Limits(
+        max_connections=concurrency * 2, max_keepalive_connections=concurrency
+    )
+
+    async def ship_worker(worker_id: int, client: httpx.AsyncClient):
+        nonlocal ship_counter
+        # Stagger startup slightly so all ships don't fire on the exact same millisecond
+        await asyncio.sleep(random.uniform(0, 0.5))
+        while not stop_event.is_set():
+            ship_counter += 1
+            ship_num = ship_counter
+            scenario = pick_scenario()
+            await run_ship(
+                client, templates, ship_num, scenario, stats, delay_sec, stop_event
+            )
+            if not stop_event.is_set():
+                stats["ships_completed"] += 1
 
     print(
-        f"Sending {count} scenarios ({count * 8} events) to {url} "
-        f"with concurrency {concurrency}"
+        f"Starting REAL-WORLD infinite simulation ({concurrency} concurrent ships). Press Ctrl+C to stop."
     )
-
-    with ThreadPoolExecutor(max_workers=concurrency) as pool:
-        futures = [
-            pool.submit(
-                send_scenario,
-                url,
-                happy_path(index),
-                limiter,
-                api_key,
-                invalid_every,
-                index,
-            )
-            for index in range(count)
+    start = time.perf_counter()
+    async with httpx.AsyncClient(limits=limits, timeout=10.0) as client:
+        rep_task = asyncio.create_task(reporter(stats, stop_event))
+        workers = [
+            asyncio.create_task(ship_worker(i, client)) for i in range(concurrency)
         ]
-        for future in as_completed(futures):
-            success, failed, error = future.result()
-            with lock:
-                stats["success"] += success
-                stats["failed"] += failed
-                stats["scenarios"] += 1
-                if error and not sample_error:
-                    sample_error = error
-                done = stats["scenarios"]
-            if done % report_every == 0 or done == count:
-                elapsed = time.perf_counter() - started
-                sent = stats["success"] + stats["failed"]
-                pace = sent / elapsed if elapsed else 0
-                print(
-                    f"Scenarios {done}/{count} | "
-                    f"OK {stats['success']} | Err {stats['failed']} | "
-                    f"{pace:.1f} events/s"
-                )
+        await asyncio.gather(*workers)
+        rep_task.cancel()
 
-    elapsed = time.perf_counter() - started
-    print(f"Finished in {elapsed:.2f}s")
-    if sample_error:
-        print(f"Sample error: {sample_error}")
+    elapsed = time.perf_counter() - start
+    total_reqs = sum(stats["http"].values())
+    print(
+        f"\nStopped after {elapsed:.1f}s | Total ships={stats['ships_completed']} | Total reqs={total_reqs} ({total_reqs / max(elapsed, 0.01):.1f} req/s)"
+    )
+    print("HTTP status codes:", stats["http"])
+    print("Requests by scenario:", stats["scenarios"])
 
 
-def main() -> None:
-    load_env(ENV_PATH)
-    parser = argparse.ArgumentParser(description="Send happy-path voyages to Edge.")
+async def run_batch(
+    templates: list[dict], total_ships: int, concurrency: int, delay_sec: float
+):
+    stop_event = asyncio.Event()
+    sem = asyncio.Semaphore(concurrency)
+    stats = {"http": {}, "scenarios": {}, "errors": 0, "ships_completed": 0}
+    scenario_names = [name for name, _ in SCENARIO_WEIGHTS]
+    limits = httpx.Limits(
+        max_connections=concurrency * 2, max_keepalive_connections=concurrency
+    )
+
+    async def bounded_ship(ship_num: int, client: httpx.AsyncClient):
+        scenario = scenario_names[ship_num % len(scenario_names)]
+        async with sem:
+            await run_ship(
+                client, templates, ship_num, scenario, stats, delay_sec, stop_event
+            )
+            stats["ships_completed"] += 1
+
+    start = time.perf_counter()
+    async with httpx.AsyncClient(limits=limits, timeout=10.0) as client:
+        await asyncio.gather(*(bounded_ship(i, client) for i in range(total_ships)))
+
+    elapsed = time.perf_counter() - start
+    total_reqs = sum(stats["http"].values())
+    print(
+        f"\nFinished {total_ships} ships ({total_reqs} HTTP requests) in {elapsed:.2f}s ({total_reqs / elapsed:.1f} req/s)"
+    )
+    print("HTTP status codes:", stats["http"])
+    print("Requests by scenario:", stats["scenarios"])
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Multi-ship FluentFloat traffic & chaos simulator"
+    )
+    parser.add_argument("--mode", choices=["real-world", "batch"], default="real-world")
     parser.add_argument(
-        "--url",
-        default=os.getenv("INGEST_URL", "http://localhost:8000/event"),
-        help="Edge ingestion URL (env: INGEST_URL)",
+        "--concurrency", type=int, default=25, help="Concurrent active ships"
     )
     parser.add_argument(
-        "--scenarios",
-        type=int,
-        default=int(os.getenv("SCENARIOS", "100")),
-        help="Number of voyages to send (env: SCENARIOS)",
+        "--ships", type=int, default=40, help="Total ships (batch mode only)"
     )
     parser.add_argument(
-        "--concurrency",
-        type=int,
-        default=int(os.getenv("CONCURRENCY", "10")),
-        help="Voyages in flight at once (env: CONCURRENCY)",
-    )
-    parser.add_argument(
-        "--rate",
+        "--delay",
         type=float,
-        default=float(os.getenv("RATE_LIMIT", "0")),
-        help="Max events per second. 0 is unlimited (env: RATE_LIMIT)",
+        default=0.05,
+        help="Seconds between events per ship (0 = max burst)",
     )
-    parser.add_argument(
-        "--api-key",
-        default=os.getenv("API_KEY", ""),
-        help="Provider API key sent as Authorization: Bearer (env: API_KEY)",
-    )
-    parser.add_argument(
-        "--invalid-every",
-        type=int,
-        default=int(os.getenv("INVALID_API_KEY_EVERY", "0")),
-        help="Send Authorization: Bearer invalid on every Nth event. 0 disables it",
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Print the first voyage and send nothing",
-    )
+    parser.add_argument("--url", default=EDGE_URL, help="Edge API endpoint URL")
     args = parser.parse_args()
 
-    if args.scenarios < 1:
-        raise SystemExit("scenarios must be at least 1")
-    if args.concurrency < 1:
-        raise SystemExit("concurrency must be at least 1")
-    if not args.api_key:
-        raise SystemExit("API_KEY is required")
-    if args.invalid_every < 0:
-        raise SystemExit("invalid-every must be 0 or greater")
+    global EDGE_URL
+    EDGE_URL = args.url
+    templates = load_templates(EVENTS_FILE)
 
-    if args.dry_run:
-        scenario = happy_path(0)
-        print(json.dumps(scenario, indent=2))
-        print(f"\nAuthorization: Bearer {args.api_key}")
-        print(
-            f"Dry run: {args.scenarios} scenarios, {args.scenarios * 8} events, "
-            f"nothing sent to {args.url}"
-        )
-        return
-
-    run_load(
-        args.url,
-        args.scenarios,
-        args.concurrency,
-        args.rate,
-        args.api_key,
-        args.invalid_every,
-    )
+    if args.mode == "real-world":
+        asyncio.run(run_real_world(templates, args.concurrency, args.delay))
+    else:
+        asyncio.run(run_batch(templates, args.ships, args.concurrency, args.delay))
 
 
 if __name__ == "__main__":
     main()
+
+
+"""
+# 1. Infinite real-world stream (25 concurrent ships, all scenarios running continuously)
+uv run python simulate_ships.py --mode real-world --concurrency 25 --delay 0.05
+
+# 2. Maximum stress blast (100 concurrent ships, zero delay between events)
+uv run python simulate_ships.py --mode real-world --concurrency 100 --delay 0
+
+# 3. Fixed batch run (40 ships across all 8 scenarios, then exit)
+uv run python simulate_ships.py --mode batch --ships 40
+"""
