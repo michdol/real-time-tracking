@@ -64,6 +64,9 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private lazy val issueTransportDocumentJson: String =
     loadFixture("fixtures/fluentfloat/issue_transport_document.json")
 
+  private lazy val updateEstimatedArrivalJson: String =
+    loadFixture("fixtures/fluentfloat/update_estimated_arrival.json")
+
   /** Parses a raw JSON string, replaces a top-level field with a new JSON
     * value, and returns the serialized JSON string.
     *
@@ -201,7 +204,7 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private val expectedVh1DepartureEnvelope = EventEnvelope(
     eventId = "ff:conf_bkg_td1:transport:vh1",
     eventDateTime = Some(
-      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-23T10:05:16.000Z"))
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-30T09:00:00.000Z"))
     ),
     eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
   ).withTransportEvent(
@@ -223,7 +226,7 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private val expectedVh4DepartureEnvelope = EventEnvelope(
     eventId = "ff:conf_bkg_td1:transport:vh4",
     eventDateTime = Some(
-      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-23T10:05:16.000Z"))
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-06-09T09:00:00.000Z"))
     ),
     eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
   ).withTransportEvent(
@@ -754,6 +757,47 @@ class FluentFloatNormalizerSuite extends FunSuite {
     val noRelationships =
       withJsonField(issueTransportDocumentJson, "relationships", Json.arr())
     val expected = Left(NormalizationError.MissingField("final TRD issued"))
+    val result = normalizer.normalize(noRelationships)
+
+    assertEquals(result, expected)
+  }
+
+  private val baseUpdateEstimatedArrivalEnvelope = EventEnvelope(
+    eventId = "ff:est_arri_vh1_1:transport:vh1",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-06-14T08:00:00.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withTransportEvent(
+    TransportEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_EST,
+      transportEventType = TransportEventType.TRANSPORT_EVENT_TYPE_ARRI,
+      transportCall = Some(
+        TransportCall(
+          transportCallId = "vh1",
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_VESSEL
+        )
+      ),
+      documentReferences = Seq(
+        DocumentReference(DocumentType.DOCUMENT_TYPE_TRD, "td1")
+      )
+    )
+  )
+
+  test(
+    "normalize[Update Estimated Arrival] correctly normalizes"
+  ) {
+    val expected = Right(List(baseUpdateEstimatedArrivalEnvelope))
+    val result = normalizer.normalize(updateEstimatedArrivalJson)
+    assertEquals(result, expected)
+  }
+
+  test(
+    "normalize[Update Estimated Arrival] missing vessel relationship - MissingField returned"
+  ) {
+    val noRelationships =
+      withJsonField(updateEstimatedArrivalJson, "relationships", Json.arr())
+    val expected = Left(NormalizationError.MissingField("VH ETA updated"))
     val result = normalizer.normalize(noRelationships)
 
     assertEquals(result, expected)

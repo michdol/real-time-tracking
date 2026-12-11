@@ -10,10 +10,6 @@ import normalizer.{NormalizationError, Normalizer, TimestampUtils}
 class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
     extends Normalizer {
 
-  private val DCSA_EVENT_TYPE_SHIPMENT = "shipment"
-  private val DCSA_EVENT_TYPE_TRANSPORT = "transport"
-  private val DCSA_EVENT_TYPE_EQUIPMENT = "equipment"
-
   def normalize(
       rawPayload: String
   ): Either[NormalizationError, List[EventEnvelope]] =
@@ -105,7 +101,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         issueTransportDocument(event)
       // 16. update_estimated_arrival.json -> "Update Estimated Arrival"
       case FluentFloatEventType.UpdateEstimatedArrival =>
-        ???
+        updateEstimatedArrival(event)
       // 17. arrive_at_destination.json -> "Arrive at Destination"
       case FluentFloatEventType.ArriveAtDestination =>
         ???
@@ -137,23 +133,27 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
 
   private def defaultEventEnvelope(
       event: FluentFloatEvent,
-      payload: EventEnvelope.Payload = EventEnvelope.Payload.Empty,
+      payload: EventEnvelope.Payload,
       entityId: String,
-      dcsaEventType: String
+      eventTimeOverride: Option[Timestamp] = None
   ): Either[NormalizationError, EventEnvelope] =
+    val dcsaEventType = payload match {
+      case _: EventEnvelope.Payload.ShipmentEvent  => "shipment"
+      case _: EventEnvelope.Payload.EquipmentEvent => "equipment"
+      case _: EventEnvelope.Payload.TransportEvent => "transport"
+      case EventEnvelope.Payload.Empty             => "unknown"
+    }
     // eventId: <source>:<raw_event_id>:<event_type>:<entity_id>
-    for {
-      eventTime <- TimestampUtils.parseIso(event.time)
+    val eventId = s"ff:${event.id}:$dcsaEventType:$entityId"
 
-      createdTime = TimestampUtils.toProtoTimestamp(now())
-
-      envelope = EventEnvelope(
-        eventId = s"ff:${event.id}:${dcsaEventType}:${entityId}",
-        eventDateTime = Some(eventTime),
-        eventCreatedDateTime = Some(createdTime),
+    event.eventTime.map { eventTime =>
+      EventEnvelope(
+        eventId = eventId,
+        eventDateTime = Some(eventTimeOverride.getOrElse(eventTime)),
+        eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(now())),
         payload = payload
       )
-    } yield envelope
+    }
 
   private def registerCustomerOrder(
       event: FluentFloatEvent
@@ -177,8 +177,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
-        entityId = orderId,
-        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+        entityId = orderId
       )
 
     } yield List(envelope)
@@ -207,8 +206,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
-        entityId = documentId,
-        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+        entityId = documentId
       )
     } yield List(envelope)
   }
@@ -228,8 +226,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       shipmentEnvelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
-        entityId = documentId,
-        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+        entityId = documentId
       )
 
       vehicleIds <- event.requireRelatedIds("VH booked")
@@ -240,8 +237,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
           transportCall = Some(
             TransportCall(
               transportCallId = vehicleId,
-              modeOfTransport =
-                ModeOfTransport.MODE_OF_TRANSPORT_VESSEL // TODO: is it always truck
+              modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_VESSEL
             )
           ),
           documentReferences = Seq(
@@ -251,13 +247,17 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
             )
           )
         )
-        val defaultEnvelope = defaultEventEnvelope(
-          event = event,
-          payload = EventEnvelope.Payload.TransportEvent(transport),
-          entityId = vehicleId,
-          dcsaEventType = DCSA_EVENT_TYPE_TRANSPORT
-        )
-        defaultEnvelope
+
+        for {
+          estimatedDeparture <- event.estimatedDeparture(vehicleId)
+          defaultEnvelope <- defaultEventEnvelope(
+            event = event,
+            payload = EventEnvelope.Payload.TransportEvent(transport),
+            entityId = vehicleId,
+            eventTimeOverride = Some(estimatedDeparture)
+          )
+        } yield defaultEnvelope
+
       }
     } yield shipmentEnvelope :: vehicleEnvelopes.toList
   }
@@ -286,8 +286,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
-        entityId = documentId,
-        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+        entityId = documentId
       )
 
     } yield List(envelope)
@@ -317,8 +316,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.EquipmentEvent(equipment),
-        entityId = equipmentReference,
-        dcsaEventType = DCSA_EVENT_TYPE_EQUIPMENT
+        entityId = equipmentReference
       )
     } yield List(envelope)
   }
@@ -340,8 +338,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.EquipmentEvent(equipment),
-        entityId = equipmentReference,
-        dcsaEventType = DCSA_EVENT_TYPE_EQUIPMENT
+        entityId = equipmentReference
       )
     } yield List(envelope)
   }
@@ -372,8 +369,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.TransportEvent(transport),
-        entityId = transportCallId,
-        dcsaEventType = DCSA_EVENT_TYPE_TRANSPORT
+        entityId = transportCallId
       )
     } yield List(envelope)
   }
@@ -398,8 +394,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
-        entityId = documentId,
-        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+        entityId = documentId
       )
     } yield List(envelope)
   }
@@ -431,8 +426,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.EquipmentEvent(equipment),
-        entityId = equipmentReference,
-        dcsaEventType = DCSA_EVENT_TYPE_EQUIPMENT
+        entityId = equipmentReference
       )
     } yield List(envelope)
   }
@@ -457,8 +451,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
-        entityId = documentId,
-        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+        entityId = documentId
       )
     } yield List(envelope)
   }
@@ -483,8 +476,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
-        entityId = documentId,
-        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+        entityId = documentId
       )
     } yield List(envelope)
   }
@@ -505,8 +497,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
-        entityId = documentId,
-        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+        entityId = documentId
       )
     } yield List(envelope)
   }
@@ -536,8 +527,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.EquipmentEvent(equipment),
-        entityId = equipmentReference,
-        dcsaEventType = DCSA_EVENT_TYPE_EQUIPMENT
+        entityId = equipmentReference
       )
     } yield List(envelope)
   }
@@ -575,8 +565,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.TransportEvent(transport),
-        entityId = transportCallId,
-        dcsaEventType = DCSA_EVENT_TYPE_TRANSPORT
+        entityId = transportCallId
       )
     } yield List(envelope)
   }
@@ -601,8 +590,43 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelope <- defaultEventEnvelope(
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
-        entityId = documentId,
-        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+        entityId = documentId
+      )
+    } yield List(envelope)
+  }
+
+  private def updateEstimatedArrival(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      transportCallId <- event.requireRelationshipId("VH ETA updated")
+      documentId <- event.requireRelationshipId("TD ETA updated")
+
+      transportCall = Some(
+        TransportCall(
+          transportCallId = transportCallId,
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_VESSEL
+        )
+      )
+
+      transport = TransportEvent(
+        eventClassifier = event.parseClassifier,
+        transportEventType = TransportEventType.TRANSPORT_EVENT_TYPE_ARRI,
+        transportCall = transportCall,
+        documentReferences = Seq(
+          DocumentReference(
+            documentType = DocumentType.DOCUMENT_TYPE_TRD,
+            documentValue = documentId
+          )
+        )
+      )
+
+      updatedArrival <- event.estimatedArrival
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.TransportEvent(transport),
+        entityId = transportCallId,
+        eventTimeOverride = Some(updatedArrival)
       )
     } yield List(envelope)
   }

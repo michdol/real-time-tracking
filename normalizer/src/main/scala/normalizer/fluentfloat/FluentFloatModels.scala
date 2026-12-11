@@ -1,8 +1,9 @@
 package normalizer.fluentfloat
 
+import com.google.protobuf.timestamp.Timestamp
 import cats.data.NonEmptyList
 import io.circe.{Decoder, Json}
-import normalizer.NormalizationError
+import normalizer.{NormalizationError, TimestampUtils}
 import dcsa.tracking.v1.event.EventClassifier
 
 
@@ -59,6 +60,24 @@ final case class FluentFloatEvent(
       case Some("REQUESTED") => EventClassifier.EVENT_CLASSIFIER_REQ
       case _                 => EventClassifier.EVENT_CLASSIFIER_UNSPECIFIED
     }
+
+  def eventTime: Either[NormalizationError, Timestamp] =
+    TimestampUtils.parseIso(time)
+
+  def timestampAttribute(
+      attrName: String
+  ): Either[NormalizationError, Timestamp] =
+    stringAttribute(attrName)
+      .toRight(NormalizationError.MissingField(attrName))
+      .flatMap(TimestampUtils.parseIso)
+
+  def estimatedDeparture(
+      vehicleId: String
+  ): Either[NormalizationError, Timestamp] =
+    timestampAttribute(s"$vehicleId Estimated Departure")
+
+  def estimatedArrival: Either[NormalizationError, Timestamp] =
+    timestampAttribute("Estimated Arrival Date")
 
   def toFluentFloatEventType: Either[NormalizationError, FluentFloatEventType] =
     FluentFloatEventType.fromString(`type`)
