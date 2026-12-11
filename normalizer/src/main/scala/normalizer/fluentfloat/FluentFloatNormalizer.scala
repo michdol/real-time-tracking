@@ -87,7 +87,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         gateInFullAtTerminal(event)
       // 10. clear_export_customs.json -> "Clear Export Customs"
       case FluentFloatEventType.ClearExportCustoms =>
-        ???
+        clearExportCustoms(event)
       // 11. submit_shipping_instruction.json -> "Submit Shipping Instruction"
       case FluentFloatEventType.SubmitShippingInstruction =>
         ???
@@ -433,6 +433,32 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         payload = EventEnvelope.Payload.EquipmentEvent(equipment),
         entityId = equipmentReference,
         dcsaEventType = DCSA_EVENT_TYPE_EQUIPMENT
+      )
+    } yield List(envelope)
+  }
+
+  private def clearExportCustoms(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event.requireRelationshipId("TD export customs cleared")
+      equipmentId <- event.requireRelationshipId("CR export customs cleared")
+
+      shipment = ShipmentEvent(
+        eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_RELS,
+        documentType = DocumentType.DOCUMENT_TYPE_CUC,
+        documentId = Some(documentId),
+        references = Seq(
+          Reference(ReferenceType.REFERENCE_TYPE_EQ, equipmentId)
+        )
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId,
+        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
       )
     } yield List(envelope)
   }
