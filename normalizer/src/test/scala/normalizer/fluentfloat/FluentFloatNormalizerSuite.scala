@@ -43,6 +43,9 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private lazy val weighContainerSubmitVgmJson: String =
     loadFixture("fixtures/fluentfloat/weigh_container_submit_vgm.json")
 
+  private lazy val gateInFullAtTerminalJson: String =
+    loadFixture("fixtures/fluentfloat/gate_in_full_at_terminal.json")
+
   /** Parses a raw JSON string, replaces a top-level field with a new JSON
     * value, and returns the serialized JSON string.
     *
@@ -462,6 +465,46 @@ class FluentFloatNormalizerSuite extends FunSuite {
     val noRelationships =
       withJsonField(weighContainerSubmitVgmJson, "relationships", Json.arr())
     val expected = Left(NormalizationError.MissingField("VGM submitted for TD"))
+    val result = normalizer.normalize(noRelationships)
+
+    assertEquals(result, expected)
+  }
+
+  private val baseGateInFullAtTerminalEnvelope = EventEnvelope(
+    eventId = "ff:gatein_cr2:equipment:cr2",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-25T09:05:12.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withEquipmentEvent(
+    EquipmentEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      equipmentEventType = EquipmentEventType.EQUIPMENT_EVENT_TYPE_GTIN,
+      emptyIndicator = EmptyIndicator.EMPTY_INDICATOR_LADEN,
+      equipmentReference = "cr2",
+      transportCall = Some(
+        TransportCall(
+          transportCallId = "tr1",
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_TRUCK
+        )
+      )
+    )
+  )
+
+  test(
+    "normalize[Gate In Full at Terminal] correctly normalizes"
+  ) {
+    val expected = Right(List(baseGateInFullAtTerminalEnvelope))
+    val result = normalizer.normalize(gateInFullAtTerminalJson)
+    assertEquals(result, expected)
+  }
+
+  test(
+    "normalize[Gate In Full at Terminal] missing container relationship - MissingField returned"
+  ) {
+    val noRelationships =
+      withJsonField(gateInFullAtTerminalJson, "relationships", Json.arr())
+    val expected = Left(NormalizationError.MissingField("CR gated in full"))
     val result = normalizer.normalize(noRelationships)
 
     assertEquals(result, expected)
