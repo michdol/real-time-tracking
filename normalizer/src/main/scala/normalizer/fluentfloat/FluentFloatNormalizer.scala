@@ -90,19 +90,19 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         clearExportCustoms(event)
       // 11. submit_shipping_instruction.json -> "Submit Shipping Instruction"
       case FluentFloatEventType.SubmitShippingInstruction =>
-        ???
+        submitShippingInstruction(event)
       // 12. draft_transport_document.json -> "Draft Transport Document"
       case FluentFloatEventType.DraftTransportDocument =>
-        ???
+        draftTransportDocument(event)
       // 13. load_to_vehicle.json -> "Load to Vehicle"
       case FluentFloatEventType.LoadToVehicle =>
-        ???
+        loadToVehicle(event)
       // 14. depart_origin_port.json -> "Depart Origin Port"
       case FluentFloatEventType.DepartOriginPort =>
-        ???
+        departOriginPort(event)
       // 15. issue_transport_document.json -> "Issue Transport Document"
       case FluentFloatEventType.IssueTransportDocument =>
-        ???
+        issueTransportDocument(event)
       // 16. update_estimated_arrival.json -> "Update Estimated Arrival"
       case FluentFloatEventType.UpdateEstimatedArrival =>
         ???
@@ -451,6 +451,150 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         documentId = Some(documentId),
         references = Seq(
           Reference(ReferenceType.REFERENCE_TYPE_EQ, equipmentId)
+        )
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId,
+        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+      )
+    } yield List(envelope)
+  }
+
+  private def submitShippingInstruction(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event.requireRelationshipId("SHI submitted for TD")
+      orderId <- event.requireRelationshipId("SHI submitted for CO")
+
+      shipment = ShipmentEvent(
+        eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_SUBM,
+        documentType = DocumentType.DOCUMENT_TYPE_SHI,
+        documentId = Some(documentId),
+        references = Seq(
+          Reference(ReferenceType.REFERENCE_TYPE_PO, orderId)
+        )
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId,
+        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+      )
+    } yield List(envelope)
+  }
+
+  private def draftTransportDocument(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event.requireRelationshipId("draft TRD created")
+
+      shipment = ShipmentEvent(
+        eventClassifier = event.parseClassifier,
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_DRFT,
+        documentType = DocumentType.DOCUMENT_TYPE_TRD,
+        documentId = Some(documentId)
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.ShipmentEvent(shipment),
+        entityId = documentId,
+        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
+      )
+    } yield List(envelope)
+  }
+
+  private def loadToVehicle(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      equipmentReference <- event.requireRelationshipId("CR loaded to VH")
+      transportCallId <- event.requireRelationshipId("VH loaded with CR")
+
+      transportCall = Some(
+        TransportCall(
+          transportCallId = transportCallId,
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_VESSEL
+        )
+      )
+
+      equipment = EquipmentEvent(
+        eventClassifier = event.parseClassifier,
+        equipmentEventType = EquipmentEventType.EQUIPMENT_EVENT_TYPE_LOAD,
+        emptyIndicator = EmptyIndicator.EMPTY_INDICATOR_LADEN,
+        equipmentReference = equipmentReference,
+        transportCall = transportCall
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.EquipmentEvent(equipment),
+        entityId = equipmentReference,
+        dcsaEventType = DCSA_EVENT_TYPE_EQUIPMENT
+      )
+    } yield List(envelope)
+  }
+
+  private def departOriginPort(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      transportCallId <- event.requireRelationshipId("VH departed")
+      documentId <- event.requireRelationshipId("TD with CR departure")
+      equipmentIds <- event.requireRelatedIds("CR departed")
+
+      transportCall = Some(
+        TransportCall(
+          transportCallId = transportCallId,
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_VESSEL
+        )
+      )
+
+      transport = TransportEvent(
+        eventClassifier = event.parseClassifier,
+        transportEventType = TransportEventType.TRANSPORT_EVENT_TYPE_DEPA,
+        transportCall = transportCall,
+        documentReferences = Seq(
+          DocumentReference(
+            documentType = DocumentType.DOCUMENT_TYPE_TRD,
+            documentValue = documentId
+          )
+        ),
+        references = equipmentIds
+          .map(crId => Reference(ReferenceType.REFERENCE_TYPE_EQ, crId))
+          .toList
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.TransportEvent(transport),
+        entityId = transportCallId,
+        dcsaEventType = DCSA_EVENT_TYPE_TRANSPORT
+      )
+    } yield List(envelope)
+  }
+
+  private def issueTransportDocument(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      documentId <- event.requireRelationshipId("final TRD issued")
+      orderId <- event.requireRelationshipId("final TRD for CO")
+
+      shipment = ShipmentEvent(
+        eventClassifier = event.parseClassifier,
+        shipmentEventType = ShipmentEventType.SHIPMENT_EVENT_TYPE_ISSU,
+        documentType = DocumentType.DOCUMENT_TYPE_TRD,
+        documentId = Some(documentId),
+        references = Seq(
+          Reference(ReferenceType.REFERENCE_TYPE_PO, orderId)
         )
       )
 
