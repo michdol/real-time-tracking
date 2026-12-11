@@ -37,6 +37,9 @@ class FluentFloatNormalizerSuite extends FunSuite {
   private lazy val collectGoodsJson: String =
     loadFixture("fixtures/fluentfloat/collect_goods.json")
 
+  private lazy val driveToTerminalJson: String =
+    loadFixture("fixtures/fluentfloat/drive_to_terminal.json")
+
   /** Parses a raw JSON string, replaces a top-level field with a new JSON
     * value, and returns the serialized JSON string.
     *
@@ -378,6 +381,47 @@ class FluentFloatNormalizerSuite extends FunSuite {
     val noRelationships =
       withJsonField(collectGoodsJson, "relationships", Json.arr())
     val expected = Left(NormalizationError.MissingField("CR loaded with HU"))
+    val result = normalizer.normalize(noRelationships)
+
+    assertEquals(result, expected)
+  }
+
+  private val baseDriveToTerminalEnvelope = EventEnvelope(
+    eventId = "ff:drive_cr2:transport:tr1",
+    eventDateTime = Some(
+      TimestampUtils.toProtoTimestamp(Instant.parse("2023-05-25T08:30:00.000Z"))
+    ),
+    eventCreatedDateTime = Some(TimestampUtils.toProtoTimestamp(fixedInstant))
+  ).withTransportEvent(
+    TransportEvent(
+      eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+      transportEventType = TransportEventType.TRANSPORT_EVENT_TYPE_DEPA,
+      transportCall = Some(
+        TransportCall(
+          transportCallId = "tr1",
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_TRUCK
+        )
+      ),
+      references = Seq(
+        Reference(ReferenceType.REFERENCE_TYPE_EQ, "cr2")
+      )
+    )
+  )
+
+  test(
+    "normalize[Drive to Terminal] correctly normalizes"
+  ) {
+    val expected = Right(List(baseDriveToTerminalEnvelope))
+    val result = normalizer.normalize(driveToTerminalJson)
+    assertEquals(result, expected)
+  }
+
+  test(
+    "normalize[Drive to Terminal] missing truck relationship - MissingField returned"
+  ) {
+    val noRelationships =
+      withJsonField(driveToTerminalJson, "relationships", Json.arr())
+    val expected = Left(NormalizationError.MissingField("TR driving CR"))
     val result = normalizer.normalize(noRelationships)
 
     assertEquals(result, expected)

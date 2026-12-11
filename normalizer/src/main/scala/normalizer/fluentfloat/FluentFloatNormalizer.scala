@@ -78,7 +78,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         collectGoods(event)
       // 7. drive_to_terminal.json -> "Drive to Terminal"
       case FluentFloatEventType.DriveToTerminal =>
-        ???
+        driveToTerminal(event)
       // 8. weigh_container_submit_vgm.json -> "Weigh Container & Submit VGM"
       case FluentFloatEventType.WeighContainerAndSubmitVGM =>
         ???
@@ -342,6 +342,38 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         payload = EventEnvelope.Payload.EquipmentEvent(equipment),
         entityId = equipmentReference,
         dcsaEventType = DCSA_EVENT_TYPE_EQUIPMENT
+      )
+    } yield List(envelope)
+  }
+
+  private def driveToTerminal(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      transportCallId <- event.requireRelationshipId("TR driving CR")
+      equipmentId <- event.requireRelationshipId("CR driven to terminal")
+
+      transportCall = Some(
+        TransportCall(
+          transportCallId = transportCallId,
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_TRUCK
+        )
+      )
+
+      transport = TransportEvent(
+        eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+        transportEventType = TransportEventType.TRANSPORT_EVENT_TYPE_DEPA,
+        transportCall = transportCall,
+        references = Seq(
+          Reference(ReferenceType.REFERENCE_TYPE_EQ, equipmentId)
+        )
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.TransportEvent(transport),
+        entityId = transportCallId,
+        dcsaEventType = DCSA_EVENT_TYPE_TRANSPORT
       )
     } yield List(envelope)
   }
