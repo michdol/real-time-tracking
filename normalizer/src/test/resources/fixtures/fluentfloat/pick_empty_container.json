@@ -1,0 +1,14 @@
+{
+  "type": "Pick Up Empty Container",
+  "attributes": [
+    { "name": "Status", "value": "empty" },
+    { "name": "Weight", "value": 0 },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR picked" },
+    { "objectId": "tr1", "qualifier": "TR picking CR" }
+  ],
+  "id": "pick_cr2",
+  "time": "2023-05-24T19:02:38.000Z"
+}

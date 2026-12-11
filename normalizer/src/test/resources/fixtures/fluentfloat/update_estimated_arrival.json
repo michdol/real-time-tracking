@@ -1,0 +1,14 @@
+{
+  "type": "Update Estimated Arrival",
+  "attributes": [
+    { "name": "Status", "value": "in transit" },
+    { "name": "Estimated Arrival Date", "value": "2023-06-14T08:00:00.000Z" },
+    { "name": "Classifier", "value": "ESTIMATED" }
+  ],
+  "relationships": [
+    { "objectId": "vh1", "qualifier": "VH ETA updated" },
+    { "objectId": "td1", "qualifier": "TD ETA updated" }
+  ],
+  "id": "est_arri_vh1_1",
+  "time": "2023-06-05T12:00:00.000Z"
+}

@@ -1,0 +1,13 @@
+{
+  "type": "Surrender Transport Document",
+  "attributes": [
+    { "name": "Status", "value": "surrendered" },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "td1", "qualifier": "TRD surrendered" },
+    { "objectId": "co2", "qualifier": "TRD surrendered for CO" }
+  ],
+  "id": "surr_trd_td1",
+  "time": "2023-06-16T16:15:00.000Z"
+}

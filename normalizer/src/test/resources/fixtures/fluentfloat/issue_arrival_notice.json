@@ -1,0 +1,13 @@
+{
+  "type": "Issue Arrival Notice",
+  "attributes": [
+    { "name": "Status", "value": "arrival notice issued" },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "td1", "qualifier": "ARN issued for TD" },
+    { "objectId": "co2", "qualifier": "ARN issued for CO" }
+  ],
+  "id": "issu_arn_td1",
+  "time": "2023-06-14T08:15:00.000Z"
+}

@@ -1,0 +1,12 @@
+{
+  "type": "Draft Transport Document",
+  "attributes": [
+    { "name": "Status", "value": "draft" },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "td1", "qualifier": "draft TRD created" }
+  ],
+  "id": "drft_trd_td1",
+  "time": "2023-05-28T16:40:00.000Z"
+}

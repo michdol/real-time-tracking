@@ -1,0 +1,14 @@
+{
+  "type": "Gate In Full at Terminal",
+  "attributes": [
+    { "name": "Status", "value": "full" },
+    { "name": "Weight", "value": 1210 },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR gated in full" },
+    { "objectId": "tr1", "qualifier": "TR delivering CR to terminal" }
+  ],
+  "id": "gatein_cr2",
+  "time": "2023-05-25T09:05:12.000Z"
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Arrive at Destination",
+  "attributes": [
+    { "name": "Status", "value": "arrived" },
+    { "name": "Arrival Date", "value": "2023-06-14T06:30:00.000Z" },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "vh1", "qualifier": "VH arrived" },
+    { "objectId": "td1", "qualifier": "TD on arrived VH" }
+  ],
+  "id": "arrive_vh1",
+  "time": "2023-06-14T06:30:00.000Z"
+}

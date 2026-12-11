@@ -1,0 +1,19 @@
+{
+  "type": "Collect Goods",
+  "attributes": [
+    { "name": "Status", "value": "full" },
+    { "name": "Amount of Handling Units", "value": 6 },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR loaded with HU" },
+    { "objectId": "hu1", "qualifier": "HU collected" },
+    { "objectId": "hu2", "qualifier": "HU collected" },
+    { "objectId": "hu3", "qualifier": "HU collected" },
+    { "objectId": "hu4", "qualifier": "HU collected" },
+    { "objectId": "hu5", "qualifier": "HU collected" },
+    { "objectId": "hu6", "qualifier": "HU collected" }
+  ],
+  "id": "collect_cr2",
+  "time": "2023-05-25T08:00:26.000Z"
+}

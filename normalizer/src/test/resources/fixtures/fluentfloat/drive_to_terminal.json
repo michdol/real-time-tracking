@@ -1,0 +1,13 @@
+{
+  "type": "Drive to Terminal",
+  "attributes": [
+    { "name": "Status", "value": "full" },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR driven to terminal" },
+    { "objectId": "tr1", "qualifier": "TR driving CR" }
+  ],
+  "id": "drive_cr2",
+  "time": "2023-05-25T08:30:00.000Z"
+}

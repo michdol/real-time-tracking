@@ -1,0 +1,16 @@
+{
+  "type": "Depart Origin Port",
+  "attributes": [
+    { "name": "Status", "value": "in transit" },
+    { "name": "Departure Date", "value": "2023-05-30T09:00:00.000Z" },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR departed" },
+    { "objectId": "cr3", "qualifier": "CR departed" },
+    { "objectId": "td1", "qualifier": "TD with CR departure" },
+    { "objectId": "vh1", "qualifier": "VH departed" }
+  ],
+  "id": "depart_vh1",
+  "time": "2023-05-30T09:00:00.000Z"
+}

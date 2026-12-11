@@ -1,0 +1,14 @@
+{
+  "type": "Close Customer Order",
+  "attributes": [
+    { "name": "Status", "value": "completed" },
+    { "name": "Amount of Goods", "value": 1300 },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "co2", "qualifier": "closed CO" },
+    { "objectId": "td1", "qualifier": "completed TD" }
+  ],
+  "id": "close_co2_td1",
+  "time": "2023-06-16T17:00:00.000Z"
+}

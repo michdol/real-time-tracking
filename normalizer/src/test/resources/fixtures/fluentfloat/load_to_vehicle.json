@@ -1,0 +1,14 @@
+{
+  "type": "Load to Vehicle",
+  "attributes": [
+    { "name": "Status", "value": "full" },
+    { "name": "Weight", "value": 1210 },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR loaded to VH" },
+    { "objectId": "vh1", "qualifier": "VH loaded with CR" }
+  ],
+  "id": "load_cr2_vh1",
+  "time": "2023-05-30T08:45:00.000Z"
+}

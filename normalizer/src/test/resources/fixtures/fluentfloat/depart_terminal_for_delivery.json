@@ -1,0 +1,14 @@
+{
+  "type": "Depart Terminal for Delivery",
+  "attributes": [
+    { "name": "Status", "value": "full" },
+    { "name": "Weight", "value": 1210 },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR gate-out full" },
+    { "objectId": "tr2", "qualifier": "TR delivering CR" }
+  ],
+  "id": "deliver_gateout_cr2",
+  "time": "2023-06-15T14:20:00.000Z"
+}

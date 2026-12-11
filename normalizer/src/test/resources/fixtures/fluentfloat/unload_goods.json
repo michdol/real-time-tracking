@@ -1,0 +1,20 @@
+{
+  "type": "Unload Goods",
+  "attributes": [
+    { "name": "Status", "value": "empty" },
+    { "name": "Weight", "value": 0 },
+    { "name": "Amount of Handling Units", "value": 0 },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR stripped of HU" },
+    { "objectId": "hu1", "qualifier": "HU delivered" },
+    { "objectId": "hu2", "qualifier": "HU delivered" },
+    { "objectId": "hu3", "qualifier": "HU delivered" },
+    { "objectId": "hu4", "qualifier": "HU delivered" },
+    { "objectId": "hu5", "qualifier": "HU delivered" },
+    { "objectId": "hu6", "qualifier": "HU delivered" }
+  ],
+  "id": "strip_cr2",
+  "time": "2023-06-16T10:05:00.000Z"
+}

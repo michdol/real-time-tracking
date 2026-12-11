@@ -1,0 +1,13 @@
+{
+  "type": "Submit Shipping Instruction",
+  "attributes": [
+    { "name": "Status", "value": "submitted" },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "td1", "qualifier": "SHI submitted for TD" },
+    { "objectId": "co2", "qualifier": "SHI submitted for CO" }
+  ],
+  "id": "subm_shi_td1",
+  "time": "2023-05-27T11:15:00.000Z"
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Clear Export Customs",
+  "attributes": [
+    { "name": "Status", "value": "full" },
+    { "name": "Customs Status", "value": "released" },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR export customs cleared" },
+    { "objectId": "td1", "qualifier": "TD export customs cleared" }
+  ],
+  "id": "exp_customs_cr2",
+  "time": "2023-05-26T14:20:00.000Z"
+}

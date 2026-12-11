@@ -9,6 +9,11 @@ import normalizer.{NormalizationError, Normalizer, TimestampUtils}
 
 class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
     extends Normalizer {
+
+  private val DCSA_EVENT_TYPE_SHIPMENT = "shipment"
+  private val DCSA_EVENT_TYPE_TRANSPORT = "transport"
+  private val DCSA_EVENT_TYPE_EQUIPMENT = "equipment"
+
   def normalize(
       rawPayload: String
   ): Either[NormalizationError, List[EventEnvelope]] =
@@ -21,59 +26,111 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
       envelopes <- mapEvent(event, eventType)
     } yield envelopes
 
+    /* FluentFloat Event Fixtures (#1–#25):
+     *  1. register_customer_order.json                       -> "Register Customer Order"
+     *  2. create_booking_request.json                        -> "Create Booking Request"
+     *  3. confirm_booking_vehicles.json                      -> "Confirm Booking & Vehicles"
+     *  4. issue_container_release_order.json                 -> "Issue Container Release Order"
+     *  5. pick_empty_container.json                          -> "Pick Up Empty Container"
+     *  6. collect_goods.json                                 -> "Collect Goods"
+     *  7. drive_to_terminal.json                             -> "Drive to Terminal"
+     *  8. weigh_container_submit_vgm.json                    -> "Weigh Container & Submit VGM"
+     *  9. gate_in_full_at_terminal.json                      -> "Gate In Full at Terminal"
+     * 10. clear_export_customs.json                          -> "Clear Export Customs"
+     * 11. submit_shipping_instruction.json                   -> "Submit Shipping Instruction"
+     * 12. draft_transport_document.json                      -> "Draft Transport Document"
+     * 13. load_to_vehicle.json                               -> "Load to Vehicle"
+     * 14. depart_origin_port.json                            -> "Depart Origin Port"
+     * 15. issue_transport_document.json                      -> "Issue Transport Document"
+     * 16. update_estimated_arrival.json                      -> "Update Estimated Arrival"
+     * 17. arrive_at_destination.json                         -> "Arrive at Destination"
+     * 18. issue_arrival_notice.json                          -> "Issue Arrival Notice"
+     * 19. unload_from_vehicle.json                           -> "Unload from Vehicle"
+     * 20. clear_import_customs_issue_delivery_order.json     -> "Clear Import Customs & Issue Delivery Order"
+     * 21. depart_terminal_for_delivery.json                  -> "Depart Terminal for Delivery"
+     * 22. unload_goods.json                                  -> "Unload Goods"
+     * 23. return_empty_container.json                        -> "Return Empty Container"
+     * 24. surrender_transport_document.json                  -> "Surrender Transport Document"
+     * 25. close_customer_order.json                          -> "Close Customer Order"
+     */
   private def mapEvent(
       event: FluentFloatEvent,
       eventType: FluentFloatEventType
   ): Either[NormalizationError, List[EventEnvelope]] =
     eventType match {
+      // 1. register_customer_order.json -> "Register Customer Order"
       case FluentFloatEventType.RegisterCustomerOrder =>
         registerCustomerOrder(event)
+      // 2. create_booking_request.json -> "Create Booking Request"
       case FluentFloatEventType.CreateBookingRequest =>
         createBookingRequest(event)
+      // 3. confirm_booking_vehicles.json -> "Confirm Booking & Vehicles"
       case FluentFloatEventType.ConfirmBookingAndVehicles =>
         confirmBookingAndVehicles(event)
+      // 4. issue_container_release_order.json -> "Issue Container Release Order"
       case FluentFloatEventType.IssueContainerReleaseOrder =>
         issueContainerReleaseOrder(event)
+      // 5. pick_empty_container.json -> "Pick Up Empty Container"
       case FluentFloatEventType.PickUpEmptyContainer =>
-        ???
+        pickEmptyContainer(event)
+      // 6. collect_goods.json -> "Collect Goods"
       case FluentFloatEventType.CollectGoods =>
         ???
+      // 7. drive_to_terminal.json -> "Drive to Terminal"
       case FluentFloatEventType.DriveToTerminal =>
         ???
+      // 8. weigh_container_submit_vgm.json -> "Weigh Container & Submit VGM"
       case FluentFloatEventType.WeighContainerAndSubmitVGM =>
         ???
+      // 9. gate_in_full_at_terminal.json -> "Gate In Full at Terminal"
       case FluentFloatEventType.GateInFullAtTerminal =>
         ???
+      // 10. clear_export_customs.json -> "Clear Export Customs"
       case FluentFloatEventType.ClearExportCustoms =>
         ???
+      // 11. submit_shipping_instruction.json -> "Submit Shipping Instruction"
       case FluentFloatEventType.SubmitShippingInstruction =>
         ???
+      // 12. draft_transport_document.json -> "Draft Transport Document"
       case FluentFloatEventType.DraftTransportDocument =>
         ???
+      // 13. load_to_vehicle.json -> "Load to Vehicle"
       case FluentFloatEventType.LoadToVehicle =>
         ???
+      // 14. depart_origin_port.json -> "Depart Origin Port"
       case FluentFloatEventType.DepartOriginPort =>
         ???
+      // 15. issue_transport_document.json -> "Issue Transport Document"
       case FluentFloatEventType.IssueTransportDocument =>
         ???
+      // 16. update_estimated_arrival.json -> "Update Estimated Arrival"
       case FluentFloatEventType.UpdateEstimatedArrival =>
         ???
+      // 17. arrive_at_destination.json -> "Arrive at Destination"
       case FluentFloatEventType.ArriveAtDestination =>
         ???
+      // 18. issue_arrival_notice.json -> "Issue Arrival Notice"
       case FluentFloatEventType.IssueArrivalNotice =>
         ???
+      // 19. unload_from_vehicle.json -> "Unload from Vehicle"
       case FluentFloatEventType.UnloadFromVehicle =>
         ???
+      // 20. clear_import_customs_issue_delivery_order.json -> "Clear Import Customs & Issue Delivery Order"
       case FluentFloatEventType.ClearImportCustomsAndIssueDeliveryOrder =>
         ???
+      // 21. depart_terminal_for_delivery.json -> "Depart Terminal for Delivery"
       case FluentFloatEventType.DepartTerminalForDelivery =>
         ???
+      // 22. unload_goods.json -> "Unload Goods"
       case FluentFloatEventType.UnloadGoods =>
         ???
+      // 23. return_empty_container.json -> "Return Empty Container"
       case FluentFloatEventType.ReturnEmptyContainer =>
         ???
+      // 24. surrender_transport_document.json -> "Surrender Transport Document"
       case FluentFloatEventType.SurrenderTransportDocument =>
         ???
+      // 25. close_customer_order.json -> "Close Customer Order"
       case FluentFloatEventType.CloseCustomerOrder =>
         ???
     }
@@ -121,7 +178,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
         entityId = orderId,
-        dcsaEventType = "shipment"
+        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
       )
 
     } yield List(envelope)
@@ -151,7 +208,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
         entityId = documentId,
-        dcsaEventType = "shipment"
+        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
       )
     } yield List(envelope)
   }
@@ -172,7 +229,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
         entityId = documentId,
-        dcsaEventType = "shipment"
+        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
       )
 
       vehicleIds <- event.requireRelatedIds("VH booked")
@@ -198,7 +255,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
           event = event,
           payload = EventEnvelope.Payload.TransportEvent(transport),
           entityId = vehicleId,
-          dcsaEventType = "transport"
+          dcsaEventType = DCSA_EVENT_TYPE_TRANSPORT
         )
         defaultEnvelope
       }
@@ -230,9 +287,39 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
         event = event,
         payload = EventEnvelope.Payload.ShipmentEvent(shipment),
         entityId = documentId,
-        dcsaEventType = "shipment"
+        dcsaEventType = DCSA_EVENT_TYPE_SHIPMENT
       )
 
+    } yield List(envelope)
+  }
+
+  private def pickEmptyContainer(
+      event: FluentFloatEvent
+  ): Either[NormalizationError, List[EventEnvelope]] = {
+    for {
+      equipmentReference <- event.requireRelationshipId("CR picked")
+      transportCallId <- event.requireRelationshipId("TR picking CR")
+      transportCall = Some(
+        TransportCall(
+          transportCallId = transportCallId,
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_TRUCK
+        )
+      )
+
+      equipment = EquipmentEvent(
+        eventClassifier = EventClassifier.EVENT_CLASSIFIER_ACT,
+        equipmentEventType = EquipmentEventType.EQUIPMENT_EVENT_TYPE_GTOT,
+        emptyIndicator = EmptyIndicator.EMPTY_INDICATOR_EMPTY,
+        equipmentReference = equipmentReference,
+        transportCall = transportCall
+      )
+
+      envelope <- defaultEventEnvelope(
+        event = event,
+        payload = EventEnvelope.Payload.EquipmentEvent(equipment),
+        entityId = equipmentReference,
+        dcsaEventType = DCSA_EVENT_TYPE_EQUIPMENT
+      )
     } yield List(envelope)
   }
 }

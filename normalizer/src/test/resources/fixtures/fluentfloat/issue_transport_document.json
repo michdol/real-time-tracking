@@ -1,0 +1,13 @@
+{
+  "type": "Issue Transport Document",
+  "attributes": [
+    { "name": "Status", "value": "issued" },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "td1", "qualifier": "final TRD issued" },
+    { "objectId": "co2", "qualifier": "final TRD for CO" }
+  ],
+  "id": "issu_trd_td1",
+  "time": "2023-05-30T14:30:00.000Z"
+}

@@ -1,0 +1,14 @@
+{
+  "type": "Clear Import Customs & Issue Delivery Order",
+  "attributes": [
+    { "name": "Status", "value": "released" },
+    { "name": "Customs Status", "value": "released" },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR import released" },
+    { "objectId": "td1", "qualifier": "DEO issued for TD" }
+  ],
+  "id": "imp_release_cr2",
+  "time": "2023-06-15T09:40:00.000Z"
+}

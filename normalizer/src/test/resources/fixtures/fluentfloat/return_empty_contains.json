@@ -1,0 +1,14 @@
+{
+  "type": "Return Empty Container",
+  "attributes": [
+    { "name": "Status", "value": "empty" },
+    { "name": "Weight", "value": 0 },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR returned empty" },
+    { "objectId": "tr2", "qualifier": "TR returning CR" }
+  ],
+  "id": "return_empty_cr2",
+  "time": "2023-06-16T15:50:00.000Z"
+}

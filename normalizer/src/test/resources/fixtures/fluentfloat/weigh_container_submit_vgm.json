@@ -1,0 +1,14 @@
+{
+  "type": "Weigh Container & Submit VGM",
+  "attributes": [
+    { "name": "Status", "value": "full" },
+    { "name": "Weight", "value": 1210 },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "VGM submitted for CR" },
+    { "objectId": "td1", "qualifier": "VGM submitted for TD" }
+  ],
+  "id": "vgm_cr2",
+  "time": "2023-05-25T08:41:35.000Z"
+}

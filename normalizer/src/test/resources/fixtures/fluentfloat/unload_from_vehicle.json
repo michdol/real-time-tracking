@@ -1,0 +1,14 @@
+{
+  "type": "Unload from Vehicle",
+  "attributes": [
+    { "name": "Status", "value": "full" },
+    { "name": "Weight", "value": 1210 },
+    { "name": "Classifier", "value": "ACTUAL" }
+  ],
+  "relationships": [
+    { "objectId": "cr2", "qualifier": "CR unloaded from VH" },
+    { "objectId": "vh1", "qualifier": "VH unloaded CR" }
+  ],
+  "id": "unload_cr2_vh1",
+  "time": "2023-06-14T11:15:00.000Z"
+}
