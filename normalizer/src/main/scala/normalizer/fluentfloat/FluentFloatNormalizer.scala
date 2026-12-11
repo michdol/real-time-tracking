@@ -241,7 +241,7 @@ class FluentFloatNormalizer(now: () => Instant = () => Instant.now())
             TransportCall(
               transportCallId = vehicleId,
               modeOfTransport =
-                ModeOfTransport.MODE_OF_TRANSPORT_TRUCK // TODO: is it always truck
+                ModeOfTransport.MODE_OF_TRANSPORT_VESSEL // TODO: is it always truck
             )
           ),
           documentReferences = Seq(

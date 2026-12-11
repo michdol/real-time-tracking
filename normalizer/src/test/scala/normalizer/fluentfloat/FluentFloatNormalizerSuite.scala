@@ -211,7 +211,7 @@ class FluentFloatNormalizerSuite extends FunSuite {
       transportCall = Some(
         TransportCall(
           transportCallId = "vh1",
-          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_TRUCK
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_VESSEL
         )
       ),
       documentReferences = Seq(
@@ -233,7 +233,7 @@ class FluentFloatNormalizerSuite extends FunSuite {
       transportCall = Some(
         TransportCall(
           transportCallId = "vh4",
-          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_TRUCK
+          modeOfTransport = ModeOfTransport.MODE_OF_TRANSPORT_VESSEL
         )
       ),
       documentReferences = Seq(
