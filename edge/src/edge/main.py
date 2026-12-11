@@ -40,11 +40,12 @@ async def health_ready():
 
 @app.post("/event")
 async def events(
-    provider_id: Annotated[str, Depends(get_current_provider)], request: Request
+    request: Request,  # provider_id: Annotated[str, Depends(get_current_provider)],
 ) -> dict:
     """
     Send events to Kafka immediately.
     """
+    provider_id = "FluentFloat"
     await request.app.producer.produce(
         settings.kafka.raw_events_topic,
         key=provider_id,

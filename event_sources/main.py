@@ -1,3 +1,14 @@
+"""
+# 1. Infinite real-world stream (25 concurrent ships, all scenarios running continuously)
+uv run python main.py --mode real-world --concurrency 25 --delay 0.05
+
+# 2. Maximum stress blast (100 concurrent ships, zero delay between events)
+uv run python main.py --mode real-world --concurrency 100 --delay 0
+
+# 3. Fixed batch run (40 ships across all 8 scenarios, then exit)
+uv run python main.py --mode batch --ships 40
+"""
+
 import argparse
 import asyncio
 import copy
@@ -11,16 +22,15 @@ from pathlib import Path
 import httpx
 
 EDGE_URL = "http://localhost:8000/event"
-EVENTS_FILE = Path("events.json")
+EVENTS_FILE = Path("events_only.json")
 
-# Weighted mix for real-world traffic (~60% happy path, ~40% edge cases/chaos)
 SCENARIO_WEIGHTS: list[tuple[str, int]] = [
     ("happy_path", 60),
     ("duplicates", 10),
     ("missing_events", 8),
     ("out_of_order", 7),
     ("eta_churn", 6),
-    ("poison_pill_batch", 3),
+    ("poison_pill", 3),
     ("broken_payload", 3),
     ("race_duplicate", 3),
 ]
@@ -39,7 +49,7 @@ def pick_scenario() -> str:
 def make_ship_events(templates: list[dict], ship_num: int) -> list[dict]:
     tag = f"s{ship_num}_{uuid.uuid4().hex[:6]}"
     base_time = datetime.now(timezone.utc) - timedelta(hours=25)
-    events = []
+    events: list[dict] = []
     for idx, tpl in enumerate(templates):
         evt = copy.deepcopy(tpl)
         evt["id"] = f"{evt['id']}_{tag}"
@@ -65,10 +75,8 @@ async def post_raw(client: httpx.AsyncClient, body: str, stats: dict, label: str
             print(f"[{label}] Network error: {exc}")
 
 
-async def post_batch(
-    client: httpx.AsyncClient, events: list[dict], stats: dict, label: str
-):
-    await post_raw(client, json.dumps({"events": events}), stats, label)
+async def post_event(client: httpx.AsyncClient, event: dict, stats: dict, label: str):
+    await post_raw(client, json.dumps(event), stats, label)
 
 
 async def run_ship(
@@ -86,15 +94,16 @@ async def run_ship(
         for evt in events:
             if stop_event.is_set():
                 return
-            await post_batch(client, [evt], stats, scenario)
+            await post_event(client, evt, stats, scenario)
             if delay_sec > 0:
                 await asyncio.sleep(delay_sec * random.uniform(0.5, 1.5))
 
     elif scenario == "duplicates":
-        for batch in (events[:12], events[6:18], events[18:]):
+        stream = events[:12] + events[6:18] + events[18:]
+        for evt in stream:
             if stop_event.is_set():
                 return
-            await post_batch(client, batch, stats, scenario)
+            await post_event(client, evt, stats, scenario)
             if delay_sec > 0:
                 await asyncio.sleep(delay_sec)
 
@@ -103,7 +112,7 @@ async def run_ship(
         for evt in partial:
             if stop_event.is_set():
                 return
-            await post_batch(client, [evt], stats, scenario)
+            await post_event(client, evt, stats, scenario)
             if delay_sec > 0:
                 await asyncio.sleep(delay_sec)
 
@@ -111,7 +120,7 @@ async def run_ship(
         for evt in random.sample(events, len(events)):
             if stop_event.is_set():
                 return
-            await post_batch(client, [evt], stats, scenario)
+            await post_event(client, evt, stats, scenario)
             if delay_sec > 0:
                 await asyncio.sleep(delay_sec)
 
@@ -122,30 +131,29 @@ async def run_ship(
                 return
             evt = copy.deepcopy(eta_tpl)
             evt["id"] = f"{evt['id']}_rev{rev}"
-            await post_batch(client, [evt], stats, scenario)
+            await post_event(client, evt, stats, scenario)
 
-    elif scenario == "poison_pill_batch":
-        bad_evt = copy.deepcopy(events[0])
+    elif scenario == "poison_pill":
+        await post_event(client, events[0], stats, scenario)
+        bad_evt = copy.deepcopy(events[1])
         bad_evt["time"] = "NOT-A-VALID-TIMESTAMP"
-        await post_batch(
-            client, [events[0], events[1], bad_evt, events[2]], stats, scenario
-        )
+        await post_event(client, bad_evt, stats, scenario)
+        await post_event(client, events[2], stats, scenario)
 
     elif scenario == "broken_payload":
-        await post_raw(client, '{"events": [BROKEN_JSON', stats, scenario)
+        await post_raw(client, '{"id": [BROKEN_JSON', stats, scenario)
         unknown_evt = copy.deepcopy(events[0])
         unknown_evt["type"] = "Unknown Alien Event"
-        await post_batch(client, [unknown_evt], stats, scenario)
+        await post_event(client, unknown_evt, stats, scenario)
 
     elif scenario == "race_duplicate":
         target = events[0]
         await asyncio.gather(
-            *(post_batch(client, [target], stats, scenario) for _ in range(10))
+            *(post_event(client, target, stats, scenario) for _ in range(10))
         )
 
 
 async def reporter(stats: dict, stop_event: asyncio.Event, interval: float = 5.0):
-    """Prints live throughput and error counters every few seconds."""
     last_reqs = 0
     last_time = time.perf_counter()
     while not stop_event.is_set():
@@ -172,9 +180,8 @@ async def run_real_world(templates: list[dict], concurrency: int, delay_sec: flo
         max_connections=concurrency * 2, max_keepalive_connections=concurrency
     )
 
-    async def ship_worker(worker_id: int, client: httpx.AsyncClient):
+    async def ship_worker(client: httpx.AsyncClient):
         nonlocal ship_counter
-        # Stagger startup slightly so all ships don't fire on the exact same millisecond
         await asyncio.sleep(random.uniform(0, 0.5))
         while not stop_event.is_set():
             ship_counter += 1
@@ -192,9 +199,7 @@ async def run_real_world(templates: list[dict], concurrency: int, delay_sec: flo
     start = time.perf_counter()
     async with httpx.AsyncClient(limits=limits, timeout=10.0) as client:
         rep_task = asyncio.create_task(reporter(stats, stop_event))
-        workers = [
-            asyncio.create_task(ship_worker(i, client)) for i in range(concurrency)
-        ]
+        workers = [asyncio.create_task(ship_worker(client)) for _ in range(concurrency)]
         await asyncio.gather(*workers)
         rep_task.cancel()
 
@@ -240,6 +245,7 @@ async def run_batch(
 
 
 def main():
+    global EDGE_URL
     parser = argparse.ArgumentParser(
         description="Multi-ship FluentFloat traffic & chaos simulator"
     )
@@ -259,7 +265,6 @@ def main():
     parser.add_argument("--url", default=EDGE_URL, help="Edge API endpoint URL")
     args = parser.parse_args()
 
-    global EDGE_URL
     EDGE_URL = args.url
     templates = load_templates(EVENTS_FILE)
 
@@ -271,15 +276,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
-"""
-# 1. Infinite real-world stream (25 concurrent ships, all scenarios running continuously)
-uv run python simulate_ships.py --mode real-world --concurrency 25 --delay 0.05
-
-# 2. Maximum stress blast (100 concurrent ships, zero delay between events)
-uv run python simulate_ships.py --mode real-world --concurrency 100 --delay 0
-
-# 3. Fixed batch run (40 ships across all 8 scenarios, then exit)
-uv run python simulate_ships.py --mode batch --ships 40
-"""
