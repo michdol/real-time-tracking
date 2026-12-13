@@ -1,4 +1,7 @@
 # Connecting Edge to Redpanda cluster
+
+https://docs.redpanda.com/streaming/current/get-started/quick-start/#customize-the-docker-quickstart
+
 Redpanda cluster is run from a bootstrapped docker-compose and Edge FastAPI from separate docker-compose.
 To allow Edge connect to the cluster it must be deployed on Redpanda's network.
 
@@ -53,12 +56,6 @@ Also attached localstack-aws to k3d-rtt network
 `docker network connect k3d-rtt localstack-aws`
 
 `docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} ({{$v.IPAddress}}){{"\n"}}{{end}}' localstack-aws`
-
-# k3s on WSL2
-
-https://docs.k3s.io/quick-start
-
-`curl -sfL https://get.k3s.io | sh -`
 
 # example curl raw event
 
