@@ -76,7 +76,7 @@ class NormalizerStream(
       extractOffset: A => B
   ): Pipe[IO, A, B] =
     records =>
-      records.evalMap { item =>
+      records.parEvalMap(32) { item =>
         processMessage(extractRecord(item)).as(
           extractOffset(item)
         )

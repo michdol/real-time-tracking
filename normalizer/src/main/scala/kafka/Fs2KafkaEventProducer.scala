@@ -3,6 +3,7 @@ package kafka
 import cats.effect.{IO, Resource}
 import config.KafkaConfig
 import dcsa.tracking.v1.event.*
+import scala.concurrent.duration.*
 import fs2.kafka.*
 import java.time.Instant
 import java.nio.charset.StandardCharsets
@@ -105,6 +106,8 @@ object Fs2KafkaEventProducer {
       .withAcks(Acks.All)
       .withEnableIdempotence(true)
       .withProperties(config.saslProperties)
+      .withLinger(10.millis)
+      .withBatchSize(65536)
 
     val logger: Logger[IO] =
       Slf4jLogger.getLoggerFromClass[IO](classOf[Fs2KafkaEventProducer])
