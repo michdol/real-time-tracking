@@ -7,6 +7,8 @@ import fs2.kafka.ConsumerRecord
 import idempotency.IdempotencyStore
 import munit.CatsEffectSuite
 import normalizer.{NormalizationError, Normalizer, NormalizerRouter}
+import normalizer.metrics.NormalizerMetrics
+import org.typelevel.log4cats.noop.NoOpLogger
 
 
 class NormalizerStreamSuite extends CatsEffectSuite {
@@ -119,7 +121,9 @@ class NormalizerStreamSuite extends CatsEffectSuite {
     for {
       store <- FakeIdempotencyStore.create()
       producer <- FakeEventProducer.create
-      stream = new NormalizerStream(router, store, producer)
+      metrics <- NormalizerMetrics.noop
+      logger = NoOpLogger[IO]
+      stream = new NormalizerStream(router, store, producer, logger, metrics)
 
       offsets <- Stream
         .emit(testRecord(Some(stubProvider), "fanout-valid", offset = 0L))
@@ -143,7 +147,9 @@ class NormalizerStreamSuite extends CatsEffectSuite {
     for {
       store <- FakeIdempotencyStore.create()
       producer <- FakeEventProducer.create
-      stream = new NormalizerStream(router, store, producer)
+      logger = NoOpLogger[IO]
+      metrics <- NormalizerMetrics.noop
+      stream = new NormalizerStream(router, store, producer, logger, metrics)
 
       records = List(
         testRecord(Some(stubProvider), "single-valid", offset = 0L),
@@ -170,7 +176,9 @@ class NormalizerStreamSuite extends CatsEffectSuite {
     for {
       store <- FakeIdempotencyStore.create(initial = Set("evt-1"))
       producer <- FakeEventProducer.create
-      stream = new NormalizerStream(router, store, producer)
+      logger = NoOpLogger[IO]
+      metrics <- NormalizerMetrics.noop
+      stream = new NormalizerStream(router, store, producer, logger, metrics)
 
       offsets <- Stream
         .emit(testRecord(Some(stubProvider), "fanout-valid", offset = 10L))
@@ -192,7 +200,9 @@ class NormalizerStreamSuite extends CatsEffectSuite {
     for {
       store <- FakeIdempotencyStore.create()
       producer <- FakeEventProducer.create
-      stream = new NormalizerStream(router, store, producer)
+      logger = NoOpLogger[IO]
+      metrics <- NormalizerMetrics.noop
+      stream = new NormalizerStream(router, store, producer, logger, metrics)
 
       records = List(
         testRecord(
@@ -243,7 +253,9 @@ class NormalizerStreamSuite extends CatsEffectSuite {
     for {
       store <- FakeIdempotencyStore.create()
       producer <- FakeEventProducer.create
-      stream = new NormalizerStream(router, store, producer)
+      logger = NoOpLogger[IO]
+      metrics <- NormalizerMetrics.noop
+      stream = new NormalizerStream(router, store, producer, logger, metrics)
 
       records = List(
         testRecord(None, "single-valid", offset = 5L),

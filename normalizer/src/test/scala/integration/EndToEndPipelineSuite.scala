@@ -10,7 +10,9 @@ import fs2.kafka.*
 import idempotency.DynamoIdempotencyStore
 import kafka.{Fs2KafkaEventProducer, NormalizerStream}
 import munit.CatsEffectSuite
+import org.typelevel.log4cats.noop.NoOpLogger
 import normalizer.NormalizerRouter
+import normalizer.metrics.NormalizerMetrics
 import org.apache.kafka.clients.admin.NewTopic
 import org.testcontainers.containers.localstack.LocalStackContainer.Service
 import org.testcontainers.utility.DockerImageName
@@ -148,13 +150,16 @@ class EndToEndPipelineIntegrationSuite
         dynamoClient <- makeDynamoClient(localstack)
         producer <- Fs2KafkaEventProducer.resource(kafkaConfig)
         rawProducer <- rawProducerResource
-      } yield (dynamoClient, producer, rawProducer)
+        metrics <- Resource.eval(NormalizerMetrics.noop)
+      } yield (dynamoClient, producer, rawProducer, metrics)
 
-      resources.use { case (dynamoClient, producer, rawProducer) =>
+      resources.use { case (dynamoClient, producer, rawProducer, metrics) =>
         val store =
           new DynamoIdempotencyStore(dynamoClient, tableName, ttlSeconds)
         val router = NormalizerRouter.buildRouter()
-        val stream = new NormalizerStream(router, store, producer)
+        val logger = NoOpLogger[IO]
+        val stream =
+          new NormalizerStream(router, store, producer, logger, metrics)
 
         for {
           _ <- ensureTable(dynamoClient)

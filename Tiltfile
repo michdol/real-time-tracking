@@ -57,3 +57,4 @@ docker_build_with_restart(
 
 k8s_resource('edge', port_forwards='8000:8000', labels=['services'])
 k8s_resource('normalizer', resource_deps=['normalizer-stage'], labels=['workers'])
+k8s_resource('normalizer', port_forwards=['9464:9464'])

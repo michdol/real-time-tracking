@@ -45,6 +45,11 @@ lazy val root = (project in file("."))
       "org.typelevel" %% "log4cats-slf4j" % "2.7.0",
       "ch.qos.logback" % "logback-classic" % "1.5.16",
 
+      // Metrics
+      "org.typelevel" %% "otel4s-oteljava" % "0.11.2",
+      "io.opentelemetry" % "opentelemetry-exporter-prometheus" % "1.43.0-alpha",
+      "io.opentelemetry" % "opentelemetry-sdk-extension-autoconfigure" % "1.43.0",
+
       // Testing (MUnit + Cats Effect + Testcontainers for LocalStack & Kafka)
       "org.scalameta" %% "munit" % "1.0.4" % Test,
       "org.typelevel" %% "munit-cats-effect" % "2.0.0" % Test,

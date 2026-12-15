@@ -14,6 +14,11 @@ data:
   AWS_ENDPOINT_URL: "http://infra-external:4566"
   AWS_REGION: "us-east-1"
   FLUENT_FLOAT_DYNAMODB_TABLE: "dev-fluent-flow-entities"
+  OTEL_METRICS_EXPORTER: "prometheus"
+  OTEL_EXPORTER_PROMETHEUS_HOST: "0.0.0.0"
+  OTEL_EXPORTER_PROMETHEUS_PORT: "9464"
+  OTEL_TRACES_EXPORTER: "none"
+  OTEL_LOGS_EXPORTER: "none"
 ---
 apiVersion: v1
 kind: Secret

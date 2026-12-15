@@ -25,6 +25,7 @@ class Fs2KafkaEventProducer(
     schemaId: Option[Int],
     logger: Logger[IO]
 ) extends EventProducer {
+
   override def publishNormalized(envelope: EventEnvelope): IO[Unit] =
     val key = partitionKey(envelope)
     val value = schemaId match {

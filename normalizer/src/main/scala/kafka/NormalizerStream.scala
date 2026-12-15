@@ -7,6 +7,7 @@ import dcsa.tracking.v1.event.EventEnvelope
 import fs2.Pipe
 import fs2.kafka.*
 import normalizer.{NormalizerRouter, NormalizationError}
+import normalizer.metrics.NormalizerMetrics
 import idempotency.IdempotencyStore
 import scala.concurrent.duration.*
 import org.typelevel.log4cats.Logger
@@ -17,7 +18,8 @@ class NormalizerStream(
     router: NormalizerRouter,
     idempotencyStore: IdempotencyStore,
     producer: EventProducer,
-    logger: Logger[IO] = NoOpLogger[IO]
+    logger: Logger[IO] = NoOpLogger[IO],
+    metrics: NormalizerMetrics
 ) {
 
   private def publishIfNew(envelope: EventEnvelope): IO[Unit] =
@@ -25,41 +27,48 @@ class NormalizerStream(
       alreadyProcessed <- idempotencyStore.exists(envelope.eventId)
       _ <-
         if (alreadyProcessed)
-          logger.info(s"Skipping duplicate eventId=${envelope.eventId}") *>
+          metrics.recordDuplicate *>
+            logger.info(s"Skipping duplicate eventId=${envelope.eventId}") *>
             IO.unit
         else
           producer.publishNormalized(envelope) *> idempotencyStore.record(
             envelope.eventId
-          )
+          ) *> metrics.recordPublished(envelope.payload.getClass.getSimpleName)
     } yield ()
 
   private def processMessage(
       record: ConsumerRecord[Option[String], String]
   ): IO[Unit] =
-    record.key match {
-      case None =>
-        val error = NormalizationError.MissingProviderKey()
-        producer.publishDlq(
-          record.value,
-          error,
-          "Provider Key is missing",
-          record.topic,
-          record.partition,
-          record.offset
-        )
-      case Some(p) =>
-        router.route(p, record.value) match {
-          case Left(error) =>
+    metrics.timeProcessing {
+      metrics.recordConsumed(
+        record.key.getOrElse("Provider Key is missing")
+      ) *> {
+        record.key match {
+          case None =>
+            val error = NormalizationError.MissingProviderKey()
             producer.publishDlq(
               record.value,
               error,
-              p,
+              "Provider Key is missing",
               record.topic,
               record.partition,
               record.offset
-            )
-          case Right(envelopes) => envelopes.traverse_(publishIfNew)
+            ) *> metrics.recordDlq(error.getClass.getSimpleName)
+          case Some(p) =>
+            router.route(p, record.value) match {
+              case Left(error) =>
+                producer.publishDlq(
+                  record.value,
+                  error,
+                  p,
+                  record.topic,
+                  record.partition,
+                  record.offset
+                ) *> metrics.recordDlq(error.getClass.getSimpleName)
+              case Right(envelopes) => envelopes.traverse_(publishIfNew)
+            }
         }
+      }
     }
 
   def pipeline[A, B](
