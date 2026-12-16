@@ -76,7 +76,11 @@ class NormalizerStream(
       extractOffset: A => B
   ): Pipe[IO, A, B] =
     records =>
-      records.parEvalMap(32) { item =>
+      // Use this to scale to 32 concurrent fibers
+      // Note: this requires different IdempotencyStore design
+      // with lock aquire, and release on failure to publish to output topic
+      // records.parEvalMap(32) { item =>
+      records.evalMap { item =>
         processMessage(extractRecord(item)).as(
           extractOffset(item)
         )

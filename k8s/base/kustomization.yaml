@@ -5,3 +5,4 @@ resources:
   - shared-config.yaml
   - edge.yaml
   - normalizer.yaml
+  - normalizer-service.yaml

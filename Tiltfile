@@ -8,7 +8,33 @@ allow_k8s_contexts('k3d-dev')
 default_registry('registry.localhost:5000')
 k8s_yaml(kustomize('k8s/overlays/dev'))
 
-# 1. Edge API
+TF_DIR = "infrastructure"
+
+# 1. LocalStack & Terraform Infra
+local_resource(
+    'localstack-terraform',
+    cmd='''
+      if ! curl -sf http://localhost:4566/_localstack/health >/dev/null; then
+        rm -f terraform.tfstate terraform.tfstate.backup &&
+        nohup lstk start >/tmp/lstk.log 2>&1 &
+        until curl -sf http://localhost:4566/_localstack/health >/dev/null; do sleep 1; done
+      fi
+      lstk terraform init -input=false &&
+      lstk terraform apply -auto-approve -input=false
+    ''',
+    dir=TF_DIR,
+    deps=[TF_DIR],
+    ignore=[
+        TF_DIR + '/.terraform/**',
+        TF_DIR + '/.terraform.lock.hcl',
+        TF_DIR + '/.terraform.tfstate.lock.info',
+        TF_DIR + '/terraform.tfstate*',
+        TF_DIR + '/localstack_providers_override.tf',
+    ],
+    labels=['infrastructure'],
+)
+
+# 2. Edge API
 docker_build_with_restart(
     'rtt-edge',
     context='.',
@@ -21,7 +47,7 @@ docker_build_with_restart(
     ]
 )
 
-# 2. Normalizer Worker (Scala — fast live_update via sbt stage)
+# 3. Normalizer Worker (Scala — fast live_update via sbt stage)
 local_resource(
     'normalizer-stage',
     cmd='setsid sbt --client stage',
@@ -56,5 +82,9 @@ docker_build_with_restart(
 )
 
 k8s_resource('edge', port_forwards='8000:8000', labels=['services'])
-k8s_resource('normalizer', resource_deps=['normalizer-stage'], labels=['workers'])
-k8s_resource('normalizer', port_forwards=['9464:9464'])
+k8s_resource(
+    "normalizer",
+    resource_deps=["normalizer-stage", "localstack-terraform"],
+    labels=["workers"],
+    port_forwards=["9464:9464"],
+)
